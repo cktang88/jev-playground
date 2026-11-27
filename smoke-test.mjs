@@ -112,6 +112,9 @@ try {
   check("catalog lists both providers", ["openrouter", "cloudflare"].every((id) => catalog.providers?.some((p) => p.id === id)));
   check("catalog includes Clairic", catalog.models?.some((m) => m.id === "cloudflare:@cf/cloudflare/clairic" && m.task === "extract"));
   check("catalog includes GPT-6 Luna decisions", catalog.models?.some((m) => m.id === "openrouter:openai/gpt-6-luna-decisions"));
+  check("catalog includes local Kev 0.6B", catalog.models?.some((m) => m.id === "browser:onnx-community/kev-0.6b-ONNX" && m.runtime === "browser"));
+  check("catalog includes Kev 4B on OpenRouter", catalog.models?.some((m) => m.id === "openrouter:jaredpalmer/kev-4b"));
+  check("local Kev module is served", (await fetch(`${BASE}/js/local/kev-core.mjs`)).status === 200);
   check("catalog does not leak keys", !JSON.stringify(catalog).includes("sk-or-"));
 
   console.log("\nPOST /api/decide (all three types)");
@@ -209,6 +212,12 @@ try {
   check("malformed percent-encoding -> 404", badPath.status === 404, `status=${badPath.status}`);
   const big = await fetch(`${BASE}/api/run`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "x".repeat(17 * 1024 * 1024) }).catch((error) => ({ status: `error ${error.message}` }));
   check("oversized body -> 413 envelope", big.status === 413, `status=${big.status}`);
+  const page2 = await fetch(`${BASE}/`);
+  check("pages are cross-origin isolated (WASM threads)", page2.headers.get("cross-origin-opener-policy") === "same-origin" && page2.headers.get("cross-origin-embedder-policy") === "credentialless");
+  const modelEscape = await fetch(`${BASE}/models/..%2Fserver.mjs`);
+  check("models route can't escape its directory", [403, 404].includes(modelEscape.status), `status=${modelEscape.status}`);
+  const kevDry = await post("/api/run", { target: "browser:onnx-community/kev-0.6b-ONNX", state: sampleState, questions: threeQuestions, dry_run: true });
+  check("browser model dry_run validates", kevDry.status === 200 && kevDry.json?.dry_run === true && !kevDry.json?.answers);
   const noRoute = await fetch(`${BASE}/api/nope`);
   check("unknown API route -> 404 JSON", noRoute.status === 404 && (await noRoute.json()).ok === false);
 } catch (error) {

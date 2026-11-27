@@ -37,7 +37,11 @@ export function renderModelPicker(container, { models, providers, task, selected
     const provider = providers.find((entry) => entry.id === providerId) || { label: providerId, configured: false, missing: [] };
     const state = mock
       ? h("span", { class: "tag warn", text: "mock" })
-      : provider.configured
+      : provider.runtime === "browser"
+        ? (navigator.gpu
+          ? h("span", { class: "tag good", title: "Runs on your GPU through WebGPU", text: "WebGPU" })
+          : h("span", { class: "tag warn", title: "This browser has no WebGPU: Kev can't run; Beveridge runs on the CPU through WASM, several times slower", text: "no WebGPU" }))
+        : provider.configured
         ? h("span", { class: "tag good", text: "key set" })
         : h("span", { class: "tag warn", title: provider.hint || "", text: `needs ${provider.missing.join(" + ")}` });
     const group = h("div", { class: "model-group" }, h("h3", null, provider.label, state, h("span", { class: "state", text: `${rows.length} model${rows.length === 1 ? "" : "s"}` })));

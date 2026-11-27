@@ -5,6 +5,8 @@ import { customDescriptor, renderModelPicker } from "./models.mjs";
 import { DECIDE_DEFAULT_ITEMS, DECIDE_PRESETS, EXTRACT_PRESETS } from "./presets.mjs";
 import { renderRaw, renderResults } from "./results.mjs";
 import * as store from "./store.mjs";
+import { runBeveridge } from "./local/bev.mjs";
+import { runKev } from "./local/kev.mjs";
 
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -148,11 +150,34 @@ function renderModels() {
   renderSelectionLine();
 }
 
+// One-click selections for the comparisons people run most.
+const QUICK_COMPARES = [
+  { label: "Jev vs local Kev", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX"] },
+  { label: "Jev · Kev 4B · local Kev 0.6B", targets: ["openrouter:typesafe/jev-1.14", "openrouter:jaredpalmer/kev-4b", "browser:onnx-community/kev-0.6b-ONNX"] },
+  { label: "Jev vs local Kev vs local Beveridge", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX", "browser:beveridge-large-c"] },
+];
+
+function renderQuickCompare() {
+  clear(el.quickCompare);
+  const known = new Set(allModels().filter((model) => model.task === state.task).map((model) => model.id));
+  const options = QUICK_COMPARES.filter((preset) => preset.targets.every((target) => known.has(target)));
+  if (!options.length) return;
+  el.quickCompare.append(h("span", { class: "lbl", style: { margin: 0 }, text: "Quick compare:" }));
+  for (const preset of options) {
+    el.quickCompare.append(h("button", { type: "button", class: "tiny", text: preset.label, onclick: () => {
+      state.selected[state.task] = new Set(preset.targets);
+      renderModels();
+      renderRunLabel();
+      persist();
+    } }));
+  }
+}
+
 // Rebuilt only when the task changes, so filtering or ticking models keeps the chosen provider.
 function renderCustomProviders() {
   const previous = el.customProvider.value;
   clear(el.customProvider);
-  for (const provider of state.catalog.providers.filter((entry) => entry.tasks.includes(state.task))) {
+  for (const provider of state.catalog.providers.filter((entry) => entry.tasks.includes(state.task) && entry.runtime !== "browser")) {
     el.customProvider.append(h("option", { value: provider.id, text: provider.label, selected: provider.id === previous }));
   }
 }
@@ -242,6 +267,7 @@ function renderAll() {
   el.mockToggle.disabled = state.catalog.mock;
   renderModels();
   renderCustomProviders();
+  renderQuickCompare();
   renderPresets();
   renderStateBox();
   renderTaskOptions();
@@ -323,6 +349,18 @@ function labelFor(target) {
   return allModels().find((model) => model.id === target)?.label || target;
 }
 
+// Server models go through /api/run. Browser models are validated by the server
+// (dry_run, so limits and errors match every other model) and then run in this tab.
+async function runOne(body, target, onProgress) {
+  const descriptor = allModels().find((model) => model.id === target);
+  const mocked = body.mock || state.catalog.mock;
+  if (descriptor?.runtime !== "browser" || mocked) return api.run({ ...body, target });
+  const checked = await api.run({ ...body, target, dry_run: true });
+  if (!checked.ok) return checked;
+  const runner = descriptor.model === "beveridge-large-c" ? runBeveridge : runKev;
+  return runner(body, descriptor, { onProgress });
+}
+
 async function runAll() {
   if (state.running) return;
   el.errorPanel.hidden = true;
@@ -361,8 +399,14 @@ async function runAll() {
   renderRunLabel();
   view();
 
+  // Progress events (model download) can fire many times a second; repaint at most every 200 ms.
+  let repaint = 0;
+  const throttledView = () => {
+    if (!repaint) repaint = setTimeout(() => { repaint = 0; view(); }, 200);
+  };
+
   await Promise.all(results.map(async (result) => {
-    result.payload = await api.run({ ...body, target: result.target });
+    result.payload = await runOne(body, result.target, (text) => { result.progress = text; throttledView(); });
     result.pending = false;
     view();
   }));
@@ -384,6 +428,7 @@ function bind() {
   el.customModel = $("#custom-model");
   el.customAdd = $("#custom-add");
   el.selectionLine = $("#selection-line");
+  el.quickCompare = $("#quick-compare");
   el.warnings = $("#catalog-warnings");
   el.presets = $("#presets");
   el.stateInput = $("#state-input");

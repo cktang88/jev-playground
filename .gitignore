@@ -4,3 +4,6 @@
 node_modules/
 *.log
 .DS_Store
+
+# Locally converted models (tools/export_beveridge.py)
+models/

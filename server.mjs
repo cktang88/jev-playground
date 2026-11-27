@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createCatalog } from "./lib/catalog.mjs";
 import { loadConfig } from "./lib/config.mjs";
 import { PlaygroundError } from "./lib/errors.mjs";
-import { checkApiRequest, parseJsonBody, readBody, sendError, sendJson, serveStatic } from "./lib/http.mjs";
+import { checkApiRequest, parseJsonBody, readBody, sendError, sendJson, serveFile, serveStatic } from "./lib/http.mjs";
 import { providers } from "./lib/providers/index.mjs";
 import { createRunner } from "./lib/run.mjs";
 import { describeTasks } from "./lib/tasks/index.mjs";
@@ -22,6 +22,7 @@ function providerStatuses() {
     label: provider.label,
     tasks: provider.tasks,
     docs: provider.docs,
+    runtime: provider.runtime || "server",
     ...provider.status(config),
   }));
 }
@@ -74,6 +75,8 @@ const server = http.createServer(async (request, response) => {
       sendJson(response, result.status, result.payload);
     } else if (pathname.startsWith("/api/")) {
       status = sendError(response, new PlaygroundError(404, `No API route ${request.method} ${pathname}.`, "See docs/CONTRACT.md for the routes."));
+    } else if ((request.method === "GET" || request.method === "HEAD") && pathname.startsWith("/models/")) {
+      status = await serveFile(response, config.modelsDir, pathname.slice("/models/".length), request.method);
     } else if (request.method === "GET" || request.method === "HEAD") {
       status = await serveStatic(response, PUBLIC_DIR, pathname, request.method);
     } else {
@@ -81,7 +84,6 @@ const server = http.createServer(async (request, response) => {
     }
   } catch (failure) {
     if (!(failure instanceof PlaygroundError)) console.error(`unhandled error: ${failure?.stack || failure}`);
-    if (failure?.status === 413) response.shouldKeepAlive = false;
     if (!response.headersSent) status = sendError(response, failure);
     else response.end();
   }

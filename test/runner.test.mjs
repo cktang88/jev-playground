@@ -244,3 +244,24 @@ test("mock answers stay in contract: probabilities and stepped estimates", async
     }
   }
 });
+
+test("browser models: dry_run validates and previews, a real server run is refused, mock works", async () => {
+  const { run, calls } = setup();
+  const target = "browser:onnx-community/kev-0.6b-ONNX";
+  const dry = await run({ target, state: "x", questions: QUESTIONS, dry_run: true });
+  assert.equal(dry.status, 200);
+  assert.equal(dry.payload.dry_run, true);
+  assert.equal(dry.payload.answers, undefined);
+  assert.match(dry.payload.upstream.url, /^browser:\/\//);
+  const box = await run({ target, state: "x", images: [PNG], questions: { b: { type: "box", instructions: "it" } }, dry_run: true });
+  assert.equal(box.status, 400, "no vision, no box");
+  const live = await run({ target, state: "x", questions: QUESTIONS });
+  assert.equal(live.status, 400);
+  assert.match(live.payload.error, /runs in the browser/);
+  const mocked = await run({ target, state: "x", questions: QUESTIONS, mock: true });
+  assert.equal(mocked.status, 200);
+  assert.equal(mocked.payload.answers.team.type, "choice");
+  const custom = await run({ target: "browser:someone/other-onnx", state: "x", questions: QUESTIONS });
+  assert.equal(custom.status, 400);
+  assert.equal(calls.length, 0);
+});

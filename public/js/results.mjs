@@ -20,7 +20,7 @@ export function curlFor(payload) {
 }
 
 function statusCell(result) {
-  if (result.pending) return h("td", { class: "status-pending", text: "running…" });
+  if (result.pending) return h("td", { class: "status-pending", text: result.progress || "running…" });
   const payload = result.payload;
   if (payload.ok) return h("td", null, h("span", { class: "status-ok", text: payload.mock ? "ok (mock)" : "ok" }));
   return h("td", null,
@@ -41,7 +41,9 @@ function runTable(results) {
         h("td", { class: "num", text: result.pending ? "" : formatMs(payload.latency_ms) }),
         h("td", { class: "num", text: payload.ok ? String(usage.input_tokens ?? "—") : "" }),
         h("td", { class: "num", title: usage.cost_estimated ? "Estimated from the catalog's input price" : "", text: payload.ok ? `${formatCost(usage.cost)}${usage.cost_estimated ? " est." : ""}` : "" }),
-        h("td", { class: "small", text: payload.ok ? [payload.model, payload.meta?.served_by].filter(Boolean).join(" · ") : "" }),
+        h("td", { class: "small" },
+          payload.ok ? [payload.model, payload.meta?.served_by].filter(Boolean).join(" · ") : "",
+          payload.ok && payload.meta?.load_ms ? h("div", { text: `first load ${(payload.meta.load_ms / 1000).toFixed(1)} s (not in latency)` }) : null),
       );
     })),
   );

@@ -10,11 +10,18 @@ any provider, and runs the same request against several models side by side:
 
 | Task | Asks | Models (out of the box) |
 | --- | --- | --- |
-| **Decide** | typed questions, answered with calibrated probabilities | Every OpenRouter decisions model (Jev 1.13/1.14, **OpenAI GPT-6 Luna Decisions**, Cloudflare Clef / Clef Flash / Clef Omni, Perplexity Decider, Liquid, Mercury, …), plus **Cloudflare Clef** and **Clef Flash** on Workers AI |
+| **Decide** | typed questions, answered with calibrated probabilities | Every OpenRouter decisions model (Jev 1.13/1.14, **OpenAI GPT-6 Luna Decisions**, **Kev 4B**, Cloudflare Clef / Clef Flash / Clef Omni, Perplexity Decider, Liquid, Mercury, …), **Cloudflare Clef** and **Clef Flash** on Workers AI, and two open models that run **in your browser**: **Kev 0.6B** and **Beveridge-Large-C** |
 | **Extract** | typed fields, answered with typed values, spans, null probabilities and intervals | **Cloudflare Clairic** on Workers AI |
 
 The OpenRouter list is discovered live from OpenRouter's public models API, so new
 decisions models show up without a code change. Any other model id can be typed in by hand.
+
+**Local models.** Kev 0.6B and Beveridge-Large-C run inside the browser tab, on the GPU via
+WebGPU (Beveridge also runs on the CPU via WASM). There's no key and no cost, and the document
+never leaves the machine. **Quick compare → "Jev vs local Kev"** (or "… vs local Beveridge")
+runs them side by side with Jev. Kev downloads from Hugging Face on first use. Beveridge only
+ships PyTorch weights, so it needs a one-time conversion: `tools/export_beveridge.py`. See
+[docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) for setup, measured accuracy, and how both work.
 
 ## Question and field types
 
@@ -83,6 +90,7 @@ and you can run them by ticking **Mock**.
 | `ALLOWED_HOSTS` | — | extra comma-separated `Host` names the API accepts besides localhost and `HOST` (`*` = any) |
 | `OPENROUTER_BASE_URL`, `CLOUDFLARE_API_BASE` | `https://openrouter.ai`, `https://api.cloudflare.com/client/v4` | upstream base URLs (e.g. for a gateway) |
 | `OPENROUTER_REFERER`, `OPENROUTER_TITLE` | `http://localhost`, `System One Playground` | OpenRouter attribution headers |
+| `MODELS_DIR` | `./models` | where converted local models live (served at `/models/`) |
 
 The API only answers requests that a page on the playground could have sent: a localhost
 (or allowed) `Host`, a same-origin `Origin` when a browser sends one, and
@@ -139,14 +147,22 @@ lib/run.mjs                the run pipeline shared by every provider
 lib/catalog.mjs            curated models + live discovery, cached
 lib/tasks/                 one module per task: types (with UI specs), validation, mock answers
 lib/providers/             one adapter per provider: status, models, buildRequest, parseResponse
+                           (browser.mjs lists the in-browser models; the page runs them)
 public/index.html          markup; styles in public/styles.css
 public/js/                 ES modules: app (wiring), models, editors, renderers, results, presets
+public/js/local/           in-browser models: kev*.mjs (Kev 0.6B), bev*.mjs (Beveridge port), queue.mjs
+tools/export_beveridge.py  converts Beveridge-Large-C into models/beveridge-large-c/ (ONNX + head)
+tools/check_beveridge.mjs  checks the JS Beveridge port against the Python package's answers
+models/                    locally converted models, served at /models/ (gitignored)
 test/runner.test.mjs       unit tests for adapters and the pipeline (fetch faked)
+test/kev-core.test.mjs     Kev request packing and decoding
+test/bev-features.test.mjs Beveridge feature extraction vs Python's outputs (fixtures)
 smoke-test.mjs             end-to-end test against a mock-mode server
 docs/CONTRACT.md           the HTTP interface, exactly
 docs/EXTENDING.md          how to add a provider, a model, a task, or a type
 docs/OPENROUTER_NOTES.md   research notes: OpenRouter decisions API
 docs/CLOUDFLARE_NOTES.md   research notes: Workers AI Clairic and Clef
+docs/LOCAL_MODELS.md       Kev 0.6B and Beveridge-Large-C in the browser: setup, accuracy, internals
 ```
 
 ## Tests

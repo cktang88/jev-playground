@@ -8,6 +8,7 @@ The playground is split along three seams. Each kind of change usually touches o
 | add a provider (a new API) | new `lib/providers/<id>.mjs`, register it in `lib/providers/index.mjs`, add its env vars to `lib/config.mjs` |
 | add a question/field type to a task | the task module's `types`, `validate`, and mock (`lib/tasks/*.mjs`), plus a renderer in `public/js/renderers.mjs` |
 | add a task (a new kind of model) | new `lib/tasks/<id>.mjs`, register it in `lib/tasks/index.mjs`, add presets in `public/js/presets.mjs` |
+| run a model in the browser | a row in `lib/providers/browser.mjs`, a runner in `public/js/local/` returning the `/api/run` envelope (see `kev.mjs`), and a dispatch line in `runOne()` in `public/js/app.mjs` |
 
 The UI is data-driven: the task tabs, model list, type pickers, and parameter editors all
 come from `GET /api/catalog`. Only answer **renderers** are hand-written, and an unknown
@@ -38,12 +39,13 @@ export default {
 
   status(config) {                 // → { configured, missing: ["ACME_API_KEY"], hint }
   },
-  curated() {                      // → [descriptor] always listed
+  curated(config) {                // → [descriptor] always listed (rebuilt on every catalog load)
   },
   async discover(config, fetch) {  // optional → [descriptor] from a live models API
   },
   describeCustom(model, taskId) {  // → descriptor for a hand-typed model id
   },
+  runtime: "server",               // or "browser": the page runs it, the server only validates (dry_run)
   validate(input, descriptor, task) { // optional → null | { message, hint }
   },
   buildRequest({ task, descriptor, input, config }) { // pure → { url, headers, body }

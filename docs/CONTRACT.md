@@ -35,7 +35,7 @@ This is the single source of truth for the HTTP interface between the browser an
 
 `model` and `key_present` are kept for v1 clients.
 
-### `GET /api/catalog` (`?refresh=1` bypasses the 10-minute cache)
+### `GET /api/catalog` (`?refresh=1` bypasses the 10-minute discovery cache)
 
 ```json
 {
@@ -64,6 +64,15 @@ This is the single source of truth for the HTTP interface between the browser an
 - `models[].limits` (all optional): `max_items`, `max_images`, `choice_options: [min, max]`,
   `score_levels: [min, max]`.
 - If discovery fails, `warnings` explains why and the curated rows are still returned.
+- Providers carry `runtime: "server" | "browser"`. Browser models (`provider: "browser"`:
+  `onnx-community/kev-0.6b-ONNX`, `beveridge-large-c`) also have `runtime: "browser"`.
+  Beveridge also has `files` (its `/models/…/` URL) and `available` (whether it has been
+  converted). Only network discovery is cached; curated rows are rebuilt on every request.
+
+### `GET /models/<path>`
+
+Streams files from `MODELS_DIR` (default `models/`), where `tools/export_beveridge.py` writes
+the converted Beveridge model. 404 with a hint when a file doesn't exist.
 
 ### `POST /api/run`
 
@@ -76,7 +85,8 @@ This is the single source of truth for the HTTP interface between the browser an
   "fields": { "<name>": <Field> },          // extract
   "images": ["data:image/png;base64,…"],   // optional, ≤ 4, PNG/JPEG/WebP, ≤ 4 MiB each, ≤ 8 MiB total
   "options": { … },                         // optional, task/provider-specific (below)
-  "mock": false                             // optional: synthesize answers for this request only
+  "mock": false,                            // optional: synthesize answers for this request only
+  "dry_run": false                          // optional: validate and preview only, no answers
 }
 ```
 
@@ -115,6 +125,12 @@ OpenRouter's decisions schema has no image field, so whether it forwards images 
 | `return_state_text` | extract | cloudflare | echoes the text that spans index into (`meta.state_text`) |
 | `session_id` | decide | openrouter | OpenRouter observability grouping |
 | `provider` | decide | openrouter | OpenRouter provider-routing preferences object |
+
+**`dry_run: true`** runs every check (task, target, validation, model limits) and returns the
+success envelope with `dry_run: true` and the `upstream` preview, but without `answers` and
+without calling anything. The page uses it before running a browser model locally.
+A browser model sent to `/api/run` without `dry_run` or `mock` gets a 400 ("runs in the
+browser, not on the server").
 
 **Success → HTTP 200**
 
