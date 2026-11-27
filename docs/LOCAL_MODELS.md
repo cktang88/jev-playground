@@ -96,7 +96,11 @@ calibration close, which matters because calibrated probabilities are the point 
 - Both models were run end to end in headless Chromium, from the "Quick compare" button
   through download, warm-up and answer to the comparison table, next to a real Jev call. Kev
   ran on WebGPU through SwiftShader (a software GPU); Beveridge ran on WASM and on SwiftShader
-  WebGPU. On the support-ticket preset Beveridge agreed with Jev on all three questions.
+  WebGPU. On the support-ticket preset, Jev, Kev and Beveridge all agreed on churn ("no") and
+  intent ("billing"); on urgency two said level 2 and one said level 1.
+- On WebGPU, onnxruntime-web warns that some encoder nodes "were not assigned to the preferred
+  execution providers". Those run on the CPU, which costs speed but not correctness. Finding
+  and replacing them is a possible speed-up.
 - This container has no real GPU, so no WebGPU speed is claimed here (SwiftShader runs the GPU
   on the CPU and takes minutes). Beveridge on WASM in this 2-core container took 5.9 s for the
   348-token preset with threads, 17 s without. ONNX Runtime in Node takes 0.5–1 s for 130–230
