@@ -1,8 +1,0 @@
-torch>=2.4
-transformers>=4.48
-bev-decisions==0.2.5
-onnx>=1.17
-onnxscript>=0.2
-onnxruntime>=1.20
-numpy
-huggingface_hub>=0.25

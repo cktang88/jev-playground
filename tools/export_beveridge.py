@@ -1,3 +1,25 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#     "torch>=2.4",
+#     "transformers>=4.48",
+#     "bev-decisions==0.2.5",
+#     "onnx>=1.17",
+#     "onnxscript>=0.2",
+#     "onnxruntime>=1.20",
+#     "numpy",
+#     "huggingface_hub>=0.25",
+# ]
+#
+# # CPU-only PyTorch: the export needs no GPU, and this avoids gigabytes of CUDA wheels.
+# [[tool.uv.index]]
+# name = "pytorch-cpu"
+# url = "https://download.pytorch.org/whl/cpu"
+# explicit = true
+#
+# [tool.uv.sources]
+# torch = { index = "pytorch-cpu" }
+# ///
 """Convert Beveridge-Large-C into files the playground can run in a browser.
 
 Beveridge-Large-C (https://huggingface.co/sathiskumarjothi0/Beveridge-Large-C, Apache-2.0)
@@ -15,9 +37,10 @@ in the browser as two parts:
 plus the tokenizer files, manifest.json, and fixtures.json (reference answers from the Python
 package, checked by tools/check_beveridge.mjs).
 
-Usage (needs Python 3.10+, ~6 GB of free disk and RAM):
-    python -m venv .venv-bev && .venv-bev/bin/pip install -r tools/requirements-beveridge.txt
-    .venv-bev/bin/python tools/export_beveridge.py            # writes models/beveridge-large-c/
+Usage (needs uv, https://docs.astral.sh/uv/, and ~6 GB of free disk and RAM). The
+dependencies are declared above (PEP 723), so uv installs them into a cached, isolated
+environment on first run:
+    uv run tools/export_beveridge.py            # writes models/beveridge-large-c/
 
 The server serves models/ at /models/, where the browser loads it from.
 """
@@ -138,6 +161,32 @@ QUANTIZATIONS = {
 }
 
 
+def remove_nan_guards(model) -> int:  # type: ignore[no-untyped-def]
+    """Drop PyTorch's attention NaN guard, Where(IsNaN(p), 0, p) -> p, in every layer.
+
+    onnxruntime-web has no WebGPU kernel for IsNaN, so the guard ran on the CPU and pulled each
+    layer's full attention matrix (heads x L x L) off the GPU and back. It only fires for a query
+    row whose keys are all masked; the playground never sends padding (batch 1, attention mask all
+    ones) and local attention always includes the token itself, so removing it changes nothing.
+    """
+    nodes = list(model.graph.node)
+    producer = {out: node for node in nodes for out in node.output}
+    removed, rename = set(), {}
+    for node in nodes:
+        guard = producer.get(node.input[0]) if node.op_type == "Where" else None
+        if guard is not None and guard.op_type == "IsNaN" and guard.input[0] == node.input[2]:
+            rename[node.output[0]] = node.input[2]
+            removed |= {node.name, guard.name}
+    for node in nodes:
+        for i, name in enumerate(node.input):
+            if name in rename:
+                node.input[i] = rename[name]
+    kept = [node for node in nodes if node.name not in removed]
+    del model.graph.node[:]
+    model.graph.node.extend(kept)
+    return len(rename)
+
+
 def quantize_embeddings(model) -> None:  # type: ignore[no-untyped-def]
     """Store each [vocab, hidden] Gather table as int8 with a per-row scale behind DequantizeLinear."""
     import onnx
@@ -166,6 +215,7 @@ def quantize(fp32: Path, out: Path, scheme: str) -> Path:
     from onnxruntime.quantization.matmul_nbits_quantizer import DefaultWeightOnlyQuantConfig, MatMulNBitsQuantizer
 
     model = onnx.load(str(fp32))
+    print(f"removed {remove_nan_guards(model)} attention NaN guards (CPU round trips on WebGPU)")
     for bits, ops, axes, block, symmetric in QUANTIZATIONS[scheme]:
         config = DefaultWeightOnlyQuantConfig(block_size=block, is_symmetric=symmetric, accuracy_level=4, bits=bits,
                                               op_types_to_quantize=ops, quant_axes=axes)

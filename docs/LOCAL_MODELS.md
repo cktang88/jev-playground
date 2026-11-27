@@ -68,14 +68,14 @@ options are matched against computed results. To run it in a browser:
 ### Converting it (once)
 
 ```bash
-python -m venv .venv-bev
-.venv-bev/bin/pip install -r tools/requirements-beveridge.txt   # CPU torch is enough
-.venv-bev/bin/python tools/export_beveridge.py                   # ~5 min, needs ~6 GB disk/RAM
+uv run tools/export_beveridge.py    # ~5 min first time, needs ~6 GB disk/RAM
 # optional check: JS port vs the Python package on the fixtures
 npm install --no-save onnxruntime-node @huggingface/transformers && node tools/check_beveridge.mjs
 ```
 
-This writes `models/beveridge-large-c/` (gitignored), which the server serves at `/models/`.
+The script declares its own dependencies (PEP 723), so [uv](https://docs.astral.sh/uv/)
+installs them into a cached, isolated environment: CPU-only PyTorch, no CUDA download, and
+nothing to set up by hand. This writes `models/beveridge-large-c/` (gitignored), which the server serves at `/models/`.
 Reload the page and the model becomes selectable. Use `--quant` to choose the encoder precision:
 
 | `--quant` | Size | Worst probability gap vs PyTorch on the fixtures | Top answers |
