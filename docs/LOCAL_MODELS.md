@@ -98,9 +98,17 @@ calibration close, which matters because calibrated probabilities are the point 
   ran on WebGPU through SwiftShader (a software GPU); Beveridge ran on WASM and on SwiftShader
   WebGPU. On the support-ticket preset, Jev, Kev and Beveridge all agreed on churn ("no") and
   intent ("billing"); on urgency two said level 2 and one said level 1.
-- On WebGPU, onnxruntime-web warns that some encoder nodes "were not assigned to the preferred
-  execution providers". Those run on the CPU, which costs speed but not correctness. Finding
-  and replacing them is a possible speed-up.
+- WebGPU node placement (`ort.env.logLevel = "verbose"`): the encoder as exported by PyTorch
+  put 196 of 1,738 nodes on the CPU. 28 of them were `IsNaN` ops, one per layer. They're part
+  of PyTorch's attention guard `Where(IsNaN(p), 0, p)`, which onnxruntime-web can't run on
+  WebGPU. So every layer copied its full attention matrix (heads × L × L) from the GPU to the
+  CPU and back. The export now removes the guard, which only fires for fully masked rows, and
+  the playground never sends those. That leaves 168 CPU nodes: shape arithmetic, which
+  onnxruntime keeps on the CPU by design, and the sliding-window mask, built once per call
+  rather than per layer. The output is bit-identical (same checksum on WebGPU; the same
+  0.056 parity on the fixtures). On SwiftShader the speed is unchanged (~197 s either way),
+  because its "GPU memory" is CPU memory, so readbacks cost nothing there. On a real GPU each
+  of those 28 readbacks was a pipeline stall plus a copy of the attention matrix.
 - This container has no real GPU, so no WebGPU speed is claimed here (SwiftShader runs the GPU
   on the CPU and takes minutes). Beveridge on WASM in this 2-core container took 5.9 s for the
   348-token preset with threads, 17 s without. ONNX Runtime in Node takes 0.5–1 s for 130–230
