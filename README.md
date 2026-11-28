@@ -17,7 +17,7 @@ The OpenRouter list is discovered live from OpenRouter's public models API, so n
 decisions models show up without a code change. Any other model id can be typed in by hand.
 
 **Local models.** Kev 0.6B, Beveridge-Large-C and Liquid d1-2B run inside the browser tab, on
-the GPU via WebGPU (Beveridge and d1 also run on the CPU via WASM). There's no key and no cost, and the document
+the GPU via WebGPU (Beveridge also runs on the CPU via WASM). There's no key and no cost, and the document
 never leaves the machine. **Quick compare → "Jev vs local Kev"** (or "… vs local Beveridge")
 runs them side by side with Jev, as do "Jev vs local d1-2B" and "Jev vs every local model".
 Kev and d1 download from Hugging Face on first use (d1 is ~1.6 GB). Beveridge only

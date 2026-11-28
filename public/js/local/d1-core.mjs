@@ -146,7 +146,7 @@ export function readoutIds(encode, q) {
 
 // encode: (text) => token ids without special tokens added (added tokens in the text still match).
 // specialTokens: the tokenizer's special token strings. Returns one entry per decoder row.
-export function packRows({ encode, specialTokens, state, questions, setSize = D1.setSize }) {
+export function packRows({ encode, specialTokens, state, questions, setSize = D1.setSize, maxRowTokens = D1.maxRowTokens }) {
   const plain = makePlain(specialTokens);
   const names = Object.keys(questions);
   if (!names.length) throw new Error("ask at least one question");
@@ -167,8 +167,8 @@ export function packRows({ encode, specialTokens, state, questions, setSize = D1
       questionIds = [...questionIds, ...new Array(own.length).fill(k + 2)];
       slots.push(ids.length - 1);
     });
-    if (ids.length > D1.maxRowTokens) {
-      throw new Error(`a packed row is ${ids.length} tokens; d1 in the browser takes rows under 8,192 (shorten the state or ask fewer questions)`);
+    if (ids.length > maxRowTokens) {
+      throw new Error(`a packed row is ${ids.length} tokens; d1 here takes rows up to ${maxRowTokens} (shorten the state or ask fewer questions)`);
     }
     rows.push({ names: group, ids, questionIds, slots, readouts: group.map((n) => readoutIds(encode, questions[n])) });
   }

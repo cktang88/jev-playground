@@ -1,8 +1,8 @@
 # Local models: Kev 0.6B, Beveridge-Large-C and Liquid d1-2B in the browser
 
 Three open decision models run entirely in the browser tab, next to the hosted ones. Ticking
-one runs it on this machine's GPU through WebGPU (Beveridge and d1 fall back to the CPU through
-WASM; Kev needs WebGPU). Nothing is sent anywhere, there is no key, and runs are free. They answer the same `noul` / `choice` /
+one runs it on this machine's GPU through WebGPU (Beveridge falls back to the CPU through WASM;
+Kev and d1 need WebGPU). Nothing is sent anywhere, there is no key, and runs are free. They answer the same `noul` / `choice` /
 `score` questions as Jev, so one click ("Quick compare") runs Jev and the local models side by side.
 
 | | Kev 0.6B | Beveridge-Large-C | Liquid d1-2B |
@@ -10,10 +10,10 @@ WASM; Kev needs WebGPU). Nothing is sent anywhere, there is no key, and runs are
 | Source | [`onnx-community/kev-0.6b-ONNX`](https://huggingface.co/onnx-community/kev-0.6b-ONNX) (of [`jaredpalmer/kev-0.6b`](https://huggingface.co/jaredpalmer/kev-0.6b)) | [`sathiskumarjothi0/Beveridge-Large-C`](https://huggingface.co/sathiskumarjothi0/Beveridge-Large-C) | [`LiquidAI/d1-2B-ONNX`](https://huggingface.co/LiquidAI/d1-2B-ONNX) @`2fd6148` (Liquid's official export of [`LiquidAI/d1-2B`](https://huggingface.co/LiquidAI/d1-2B)) |
 | Architecture | Qwen3-0.6B + LoRA + pointer head, one ONNX graph | ModernBERT-large (395M) + 3.5M-parameter decision network | LFM3-VL-2B post-trained for one-pass typed decisions; one decoder graph with a set-attention mask |
 | How it runs here | transformers.js loads the graph; `kev-core.mjs` packs the request and reads the option logits | ONNX encoder on onnxruntime-web; decision network, prompt building and feature extraction ported to JavaScript (`bev-*.mjs`) | onnxruntime-web (native WebGPU EP); `d1-core.mjs` ports the checkpoint's packing and readout |
-| Download | 335 MB (`q4f16`, GPUs with `shader-f16`) / 375 MB (`q4`, other GPUs), from Hugging Face, once | ~420 MB from this server (after converting it once, below), cached in the browser | ~1.6 GB (`decoder_q4f16`, WebGPU) / ~1.7 GB (`decoder_q4`, WASM), from Hugging Face, once |
-| Backends | WebGPU only | WebGPU, or WASM (multi-threaded) | WebGPU (with `shader-f16`), or WASM |
+| Download | 335 MB (`q4f16`, GPUs with `shader-f16`) / 375 MB (`q4`, other GPUs), from Hugging Face, once | ~420 MB from this server (after converting it once, below), cached in the browser | ~1.6 GB (`decoder_q4f16`, GPUs with `shader-f16`) / ~1.7 GB (`decoder_q4`, other GPUs), from Hugging Face, once |
+| Backends | WebGPU only | WebGPU, or WASM (multi-threaded) | WebGPU only |
 | Setup | none | `tools/export_beveridge.py` once | none |
-| Limits | 1–255 options; the state is cut so each question fits 8,192 tokens | 16 questions; 300 options; 4,096 tokens | 16 questions per row (more → more rows); rows under 8,192 tokens; score 2–10 levels; text only (no images wired) |
+| Limits | 1–255 options; the state is cut so each question fits 8,192 tokens | 16 questions; 300 options; 4,096 tokens | 16 questions per row (more → more rows); rows under 8,192 tokens (4,096 with `q4`); score 2–10 levels; text only (no images wired) |
 | Confidence | derived locally from the option distribution (Kev returns only probabilities) | the model's own: probability of the chosen option, after its calibrated temperatures | the model's own: probability of the chosen option after Liquid's calibration temperature (1.337) |
 | Also hosted | Kev 4B on OpenRouter (`jaredpalmer/kev-4b`) | — | `liquid/d1` and `liquid/d1-ultra` on OpenRouter (on 2026-11-28 `liquid/d1` listed no live endpoint; `d1-ultra` did) |
 
@@ -129,7 +129,14 @@ case the JavaScript port builds identical rows, and with the same decoder on onn
 its answers match to 7e-10. To reproduce: `node tools/check_d1.mjs` (instructions at the top
 of the file).
 
-Not verified here: d1 on WebGPU. LiquidONNX notes that Chromium's SwiftShader software adapter,
+**WebGPU only.** Every quantized decoder Liquid publishes (q4, q4f16, q8, q8f16) stores its
+embedding table with `GatherBlockQuantized`, which onnxruntime-web's WASM backend can't run
+(found by running it: "Could not find an implementation for GatherBlockQuantized"). The fp16 and
+fp32 decoders avoid that op but are 3.5 and 7.8 GB, beyond WASM's 4 GB memory. So without
+WebGPU, d1 says so immediately rather than downloading 1.7 GB. GPUs without `shader-f16` get
+`decoder_q4` on WebGPU, for rows up to 4,096 tokens (LiquidONNX's q4 limit).
+
+Not verified here: d1's numbers on WebGPU. LiquidONNX notes that Chromium's SwiftShader software adapter,
 the only GPU this container has, has no `shader-f16` and breaks onnxruntime-web's attention.
 So here d1 ran in the browser on WASM. The WebGPU path follows Liquid's documented settings, but
 I haven't measured it on a real GPU.

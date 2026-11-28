@@ -4,8 +4,11 @@ import { enqueue } from "./queue.mjs";
 // Runs Liquid AI's d1-2B in this tab with onnxruntime-web, using Liquid's published ONNX export
 // (LiquidAI/d1-2B-ONNX) and LiquidONNX's WebGPU guidance: the native WebGPU EP
 // (onnxruntime-web's webgpu build), decoder_q4f16 (~1.6 GB) with float32 MatMulNBits accumulation,
-// rows under 8,192 tokens. Without WebGPU it runs decoder_q4 (~1.7 GB) on WASM. Text only here:
-// no pictures are passed (empty image/video feature inputs).
+// rows under 8,192 tokens; GPUs without shader-f16 run decoder_q4 (~1.7 GB, rows up to 4,096
+// tokens, LiquidONNX's limit for q4 on WebGPU). d1 needs WebGPU: every quantized d1 decoder stores
+// its embeddings with GatherBlockQuantized, which onnxruntime-web's WASM backend can't run, and the
+// unquantized ones (3.5-7.8 GB) don't fit in WASM memory. Text only here: no pictures are passed
+// (empty image/video feature inputs).
 
 const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs";
 const TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
@@ -73,14 +76,16 @@ async function open(onProgress) {
   } catch {
     adapter = null;
   }
-  // q4f16 needs fp16 shaders; LiquidONNX pairs WebGPU with q4f16, the CPU with q4.
-  const webgpu = Boolean(adapter?.features.has("shader-f16"));
-  const decoder = webgpu ? "decoder_q4f16" : "decoder_q4";
+  if (!adapter) throw new Error("this browser has no WebGPU, which d1 needs.");
+  // q4f16 needs fp16 shaders; otherwise q4 (fp32 activations) on WebGPU, for rows up to 4,096 tokens.
+  const f16 = adapter.features.has("shader-f16");
+  const decoder = f16 ? "decoder_q4f16" : "decoder_q4";
+  const maxRowTokens = f16 ? 8191 : 4096;
   const graph = await fetchBytes(`${BASE}onnx/${decoder}.onnx`, onProgress, "d1 graph");
   const weights = await fetchBytes(`${BASE}onnx/${decoder}.onnx_data`, onProgress, "d1-2B");
-  onProgress?.(`Compiling d1 for ${webgpu ? "WebGPU" : "WASM"}…`);
+  onProgress?.("Compiling d1 for WebGPU…");
   const run = await ort.InferenceSession.create(graph, {
-    executionProviders: webgpu ? [{ name: "webgpu", enableMatmulFp32Accumulation: true }] : ["wasm"],
+    executionProviders: [{ name: "webgpu", enableMatmulFp32Accumulation: true }],
     externalData: [{ path: `${decoder}.onnx_data`, data: weights }],
   });
 
@@ -102,10 +107,10 @@ async function open(onProgress) {
     return { at: (slot, id) => Number(data[slot * vocab + id]) };
   };
 
-  onProgress?.(`Warming up on ${webgpu ? "WebGPU" : "WASM"}…`);
+  onProgress?.("Warming up on WebGPU…");
   const warm = packRows({ encode, specialTokens, state: "warm up", questions: { w: { type: "noul", instructions: "Ready?" } } });
   await forward(warm[0]);
-  return { encode, specialTokens, forward, device: webgpu ? "webgpu" : "wasm", dtype: webgpu ? "q4f16" : "q4", loadMs: Math.round(performance.now() - startedAt) };
+  return { encode, specialTokens, forward, maxRowTokens, device: "webgpu", dtype: f16 ? "q4f16" : "q4", loadMs: Math.round(performance.now() - startedAt) };
 }
 
 function load(onProgress) {
@@ -127,7 +132,7 @@ export function runD1(body, descriptor, { onProgress } = {}) {
       const d1 = await load(onProgress);
       onProgress?.(`Running on ${d1.device}…`);
       const startedAt = performance.now();
-      const rows = packRows({ encode: d1.encode, specialTokens: d1.specialTokens, state: body.state, questions: body.questions });
+      const rows = packRows({ encode: d1.encode, specialTokens: d1.specialTokens, state: body.state, questions: body.questions, maxRowTokens: d1.maxRowTokens });
       const logits = [];
       for (const row of rows) logits.push(await d1.forward(row));
       const answers = decodeRows(rows, body.questions, (r) => logits[r]);
@@ -143,7 +148,7 @@ export function runD1(body, descriptor, { onProgress } = {}) {
         upstream: { method: "local", url: `${d1.device}://LiquidAI/d1-2B-ONNX@${REVISION.slice(0, 7)}`, headers: {}, body: { rows: rows.map((row) => ({ tokens: row.ids.length, questions: row.names })) } },
       };
     } catch (failure) {
-      return { ok: false, ...base, status: 500, error: `Local d1 failed: ${failure?.message || failure}`, hint: "d1-2B downloads ~1.6 GB and needs ~3 GB of free memory; WebGPU (recent Chrome/Edge) is much faster than the WASM fallback." };
+      return { ok: false, ...base, status: 500, error: `Local d1 failed: ${failure?.message || failure}`, hint: "d1-2B needs WebGPU (recent Chrome/Edge; Safari/Firefox with WebGPU enabled), a ~1.6 GB download, and ~2 GB of free GPU memory." };
     }
   });
 }

@@ -40,7 +40,7 @@ export function renderModelPicker(container, { models, providers, task, selected
       : provider.runtime === "browser"
         ? (navigator.gpu
           ? h("span", { class: "tag good", title: "Runs on your GPU through WebGPU", text: "WebGPU" })
-          : h("span", { class: "tag warn", title: "This browser has no WebGPU: Kev can't run; Beveridge runs on the CPU through WASM, several times slower", text: "no WebGPU" }))
+          : h("span", { class: "tag warn", title: "This browser has no WebGPU: Kev and d1 can't run; Beveridge runs on the CPU through WASM, several times slower", text: "no WebGPU" }))
         : provider.configured
         ? h("span", { class: "tag good", text: "key set" })
         : h("span", { class: "tag warn", title: provider.hint || "", text: `needs ${provider.missing.join(" + ")}` });
