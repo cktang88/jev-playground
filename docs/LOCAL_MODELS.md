@@ -149,10 +149,15 @@ WebGPU, d1 says so immediately rather than downloading 1.7 GB. GPUs without `sha
 
 Only one d1 model is held at a time: switching releases the previous ~1.6 GB GPU session.
 
-Not verified here: d1's numbers on WebGPU. LiquidONNX notes that Chromium's SwiftShader software adapter,
-the only GPU this container has, has no `shader-f16` and breaks onnxruntime-web's attention.
-So here d1 ran in the browser on WASM. The WebGPU path follows Liquid's documented settings, but
-I haven't measured it on a real GPU.
+Not verified here: d1's numbers on WebGPU. The only GPU in this container is Chromium's
+SwiftShader software adapter, which LiquidONNX notes lacks `shader-f16` and breaks
+onnxruntime-web's attention with its 4-wide subgroups. On it, d1-2B loaded (`decoder_q4`),
+compiled and answered the ticket preset end to end in the app, with the same 356-token row as
+Liquid's runtime. It agreed with Liquid's CPU reference on churn ("no") and intent ("billing")
+but answered urgency level 0 where the reference says level 1. I can't separate that from the
+known SwiftShader problem without a real GPU. The WebGPU path follows Liquid's documented
+settings (native WebGPU EP, `decoder_q4f16`, float32 MatMulNBits accumulation), and the port
+itself is verified exactly against Liquid's runtime, as above.
 
 ## Measured, and not measured
 
