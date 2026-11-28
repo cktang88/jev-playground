@@ -265,3 +265,49 @@ test("browser models: dry_run validates and previews, a real server run is refus
   assert.equal(custom.status, 400);
   assert.equal(calls.length, 0);
 });
+
+test("openrouter extract: Clairic goes to /api/alpha/extractions with provider options and assets", async () => {
+  const live = {
+    model: "cloudflare/clairic-20261029",
+    provider: "Cloudflare",
+    id: "gen-1",
+    truncated: false,
+    state_text: "Invoice INV-2291 total $1080.",
+    answers: { total: { type: "number", value: 1080, p_null: 0, confidence: 0.99 } },
+    usage: { input_tokens: 2620, output_tokens: 41, state_tokens: 61, passes: 9, cost: 0.000262 },
+  };
+  const { run, calls } = setup({}, { status: 200, json: live });
+  const webp = `data:image/webp;base64,${Buffer.from("fake webp").toString("base64")}`;
+  const { status, payload } = await run({
+    task: "extract",
+    target: "openrouter:cloudflare/clairic",
+    state: "Invoice INV-2291 total $1080.",
+    images: [webp],
+    fields: { total: { type: "number", decimals: 2, unit: "USD" } },
+    options: { reference_date: "2026-10-28", include_quantiles: true, return_state_text: true, provider: { sort: "price" } },
+  });
+  assert.equal(status, 200, JSON.stringify(payload));
+  assert.equal(calls[0].url, "https://openrouter.ai/api/alpha/extractions");
+  const body = calls[0].body;
+  assert.equal(body.model, "cloudflare/clairic");
+  assert.deepEqual(body.fields, { total: { type: "number", decimals: 2, unit: "USD" } });
+  assert.equal(body.reference_date, "2026-10-28");
+  assert.deepEqual(body.provider, { sort: "price", options: { cloudflare: { include_quantiles: true, return_state_text: true } } });
+  const [ref] = Object.keys(body.assets);
+  assert.deepEqual(body.assets[ref], { type: "image", format: "webp", data_base64: webp.split(",")[1] });
+  assert.equal(body.state, `Invoice INV-2291 total $1080.\n\n${ref}`, "the reference follows the text, so spans are unchanged");
+  assert.equal(body.questions, undefined);
+  assert.equal(calls[0].headers["TypeSafe-Danger-Zone-Images"], undefined);
+  assert.equal(payload.usage.cost, 0.000262);
+  assert.equal(payload.usage.cost_estimated, undefined);
+  assert.equal(payload.usage.passes, 9);
+  assert.equal(payload.meta.state_text, live.state_text);
+  assert.equal(payload.meta.truncated, false);
+  assert.equal(payload.meta.served_by, "Cloudflare");
+
+  const plain = await run({ task: "extract", target: "openrouter:cloudflare/clairic", state: "x", fields: { a: { type: "text" } } });
+  assert.equal(plain.status, 200);
+  assert.equal(calls[1].body.provider, undefined, "no provider block unless options or routing ask for one");
+  const asDecide = await run({ target: "openrouter:cloudflare/clairic", state: "x", questions: QUESTIONS });
+  assert.equal(asDecide.status, 400, "Clairic is an extract model");
+});

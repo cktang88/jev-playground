@@ -2,6 +2,46 @@
 Public docs/API only. Sections 1–7 were fetched 2026-09-18; the 2026-10-20 update below supersedes
 them where they disagree. No authenticated calls were made.
 
+## Update 2026-11-28: an Extractions API (Cloudflare Clairic), refusals, more models
+
+**Extractions.** OpenRouter added a second System One endpoint for extraction-style models:
+`POST https://openrouter.ai/api/alpha/extractions`
+([API reference](https://openrouter.ai/docs/api/api-reference/alphaextractions/submit-an-extractions-request);
+SDK `openrouter.alpha.extractions.create`). `cloudflare/clairic` is served there by Cloudflare
+(endpoint `cloudflare/clairic-20261029`, context 65,536, $0.10 per M input tokens). The models
+API lists it under the **decisions** modality, so the playground curates it as an extract model
+rather than trusting the modality.
+
+- Request: `model`, `fields` (required); `state` (string, may be empty only with assets),
+  `assets` (`{ "<ref>": { type: image|document, format: png|jpg|jpeg|webp|pdf, data_base64 } }`,
+  each referenced in `state` or a field's `instructions`), `reference_date`, `provider`,
+  `session_id`, `trace`, `user`. The field types and parameters are Clairic's (text, number, date,
+  time, datetime, duration, list, estimate, forecast). `null_threshold` is rejected on estimate
+  and forecast.
+- There is no top-level `options`. Quantiles and state text are the serving provider's own
+  options, forwarded by slug: `provider.options.cloudflare.{include_quantiles, return_state_text}`.
+  The API reference only says "when requested through provider options". **Confirmed live:**
+  that request returned all 99 quantiles and `state_text`.
+- Response: `model`, `answers`, `usage` (required); `id`, `provider`, `truncated`, `state_text`.
+  `usage` carries `cost` plus Clairic's `state_tokens`, `image_tokens`, `schema_tokens`,
+  `passes`. Answers add OpenRouter fields beyond Workers AI's: `source` (state/image/document),
+  `spell_confidence`, and per-item `confidences` on lists.
+- **Live call, 2026-11-28** (Cloudflare's invoice example, with `reference_date` 2026-10-28 and
+  both provider options): HTTP 200 in 1.1 s, $0.000262, 9 passes. The answers were INV-2291
+  (span [8, 16]), total 1080, contacts Dana Ruiz / Priya Shah, `po_number` null (p_null 0.9996),
+  and `days_to_pay` median 28 (p10 12, p90 43). `due_date` came back 2026-10-10 at confidence
+  0.08, and 2026-10-02 at 0.07 in a second call without `reference_date`. Cloudflare's docs
+  example shows 2026-10-02 at 0.9999 from an earlier checkpoint.
+
+**Refusals.** The decisions answer union gained `DecisionsRefusalAnswer` (`{ "type": "refusal" }`):
+the provider declined that one question, and other questions in the request can still be
+answered. The playground renders it as a refusal.
+
+**More decision models.** The live list grew to 45 models (from 27), including Liquid's `liquid/d1.2`
+and `liquid/d1.2-ultra`. Discovery picks them up without code changes.
+
+---
+
 ## Update 2026-10-20 — many models, a fourth question type, images
 
 **The decisions router is multi-model now.** `GET https://openrouter.ai/api/v1/models?output_modalities=decisions`

@@ -120,11 +120,11 @@ OpenRouter's decisions schema has no image field, so whether it forwards images 
 
 | Key | Task | Provider | Effect |
 | --- | --- | --- | --- |
-| `reference_date` | extract | cloudflare | ISO date that anchors dates written without a year |
-| `include_quantiles` | extract | cloudflare | adds 99 percentiles to each estimate |
-| `return_state_text` | extract | cloudflare | echoes the text that spans index into (`meta.state_text`) |
-| `session_id` | decide | openrouter | OpenRouter observability grouping |
-| `provider` | decide | openrouter | OpenRouter provider-routing preferences object |
+| `reference_date` | extract | cloudflare, openrouter | ISO date that anchors dates written without a year |
+| `include_quantiles` | extract | cloudflare, openrouter | adds 99 percentiles to each estimate (OpenRouter: sent as `provider.options.cloudflare.include_quantiles`) |
+| `return_state_text` | extract | cloudflare, openrouter | echoes the text that spans index into (`meta.state_text`; OpenRouter: `provider.options.cloudflare.return_state_text`) |
+| `session_id` | decide, extract | openrouter | OpenRouter observability grouping |
+| `provider` | decide, extract | openrouter | OpenRouter provider-routing preferences object (merged with the Cloudflare options above) |
 
 **`dry_run: true`** runs every check (task, target, validation, model limits) and returns the
 success envelope with `dry_run: true` and the `upstream` preview, but without `answers` and

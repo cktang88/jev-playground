@@ -120,7 +120,11 @@ function renderScalar(answer, { item, stateText }) {
       : null,
     typeof answer.p_null === "number" ? bar("p(null) — the value is not in the input", answer.p_null) : null,
     snippet(stateText, answer.span ? [answer.span] : null),
-    kv([["span", answer.span ? `[${answer.span.join(", ")}]` : undefined]]),
+    kv([
+      ["span", answer.span ? `[${answer.span.join(", ")}]` : undefined],
+      ["read from", answer.source],
+      ["spelling confidence", typeof answer.spell_confidence === "number" ? formatPercent(answer.spell_confidence) : undefined],
+    ]),
     confidenceNote(answer.confidence),
   );
 }
@@ -129,7 +133,12 @@ function renderList(answer, { item, stateText }) {
   const values = Array.isArray(answer.value) ? answer.value : [];
   return h("div", null,
     values.length
-      ? h("div", { class: "chips" }, values.map((value) => h("span", { class: "chip", text: `${formatValue(value)}${unitSuffix(item)}` })))
+      ? h("div", { class: "chips" }, values.map((value, i) => {
+        // Some providers (OpenRouter) also score each item.
+        const own = Array.isArray(answer.confidences) && typeof answer.confidences[i] === "number" ? answer.confidences[i] : null;
+        return h("span", { class: "chip", title: own === null ? undefined : `confidence ${formatPercent(own)}` },
+          `${formatValue(value)}${unitSuffix(item)}`, own === null ? null : h("span", { class: "small", text: ` ${formatPercent(own)}` }));
+      }))
       : h("p", { class: "value-null", text: "Empty list — nothing matched." }),
     snippet(stateText, answer.spans),
     confidenceNote(answer.confidence),
@@ -225,7 +234,13 @@ function renderUnknown(answer) {
   return h("pre", { text: JSON.stringify(answer, null, 2) });
 }
 
+// OpenRouter's DecisionsRefusalAnswer: the provider declined this question (others may still be answered).
+function renderRefusal() {
+  return h("p", { class: "value-null", text: "The model declined to answer this question (refusal). No value or probabilities were returned." });
+}
+
 const RENDERERS = {
+  refusal: renderRefusal,
   noul: renderNoul,
   choice: renderChoice,
   score: renderScore,

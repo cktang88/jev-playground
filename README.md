@@ -11,7 +11,7 @@ any provider, and runs the same request against several models side by side:
 | Task | Asks | Models (out of the box) |
 | --- | --- | --- |
 | **Decide** | typed questions, answered with calibrated probabilities | Every OpenRouter decisions model (Jev 1.13/1.14, **OpenAI GPT-6 Luna Decisions**, **Kev 4B**, Cloudflare Clef / Clef Flash / Clef Omni, Perplexity Decider, Liquid, Mercury, …), **Cloudflare Clef** and **Clef Flash** on Workers AI, and open models that run **in your browser**: **Kev 0.6B**, **Beveridge-Large-C**, **Liquid d1-2B** and **d1-Omni-2B** |
-| **Extract** | typed fields, answered with typed values, spans, null probabilities and intervals | **Cloudflare Clairic** on Workers AI |
+| **Extract** | typed fields, answered with typed values, spans, null probabilities and intervals | **Cloudflare Clairic**, on Workers AI directly or through **OpenRouter's Extractions API** (`cloudflare/clairic`) |
 
 The OpenRouter list is discovered live from OpenRouter's public models API, so new
 decisions models show up without a code change. Any other model id can be typed in by hand.
