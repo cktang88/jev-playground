@@ -11,11 +11,72 @@ Sources:
 - Extraction concepts: https://developers.cloudflare.com/workers-ai/concepts/extraction-models/
 - REST setup: https://developers.cloudflare.com/workers-ai/get-started/rest-api/
 
+## Update 2026-11-28: Clairic's API has changed, and OpenRouter serves the old surface
+
+Re-read from the live sources on 2026-11-28: Cloudflare's
+[`schema-input.json`](https://developers.cloudflare.com/workers-ai/models/clairic/schema-input.json)
+and [`schema-output.json`](https://developers.cloudflare.com/workers-ai/models/clairic/schema-output.json),
+the [model page](https://developers.cloudflare.com/workers-ai/models/clairic/), OpenRouter's
+[Extractions API reference](https://openrouter.ai/docs/api/api-reference/alphaextractions/submit-an-extractions-request),
+and its [model page](https://openrouter.ai/cloudflare/clairic). Neither Cloudflare's changelog nor its
+extraction concepts page (last modified 2026-10-19) mentions the change. The model page's example
+response still shows the October shape; the schemas are the only current reference.
+
+### What changed on Cloudflare since 2026-10-20
+
+| | 2026-10-20 | 2026-11-28 |
+| --- | --- | --- |
+| Field types | 9: text, number, date, time, datetime, duration, list, estimate, forecast | **13**: adds `compute` (a number derived from the input) and the generated `boolean`, `enum`, `object` |
+| How text/number answer | single pass, read off one forward pass | **generated** and constrained to the field's shape. Answers carry `valid`, `complete`, `decoder`, `tokens`, `raw`, `log_probability`, `failure_reason`, so output tokens are now non-zero |
+| `null_threshold` | scalar types | **only compute, date, time, datetime, duration** ("unknown keys for a field's type are rejected") |
+| New parameters | — | `nullable` (default true); `knowledge` (answers from prior knowledge, text/number); `source_only` (must be printed in the input; number/date/time); text `minLength`, `maxLength`, `pattern`; number `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`; `enum` (values; required for enum fields); object `properties`; list object items and `max_items` |
+| Inputs | `images` (≤ 4) | adds **`documents`** (PDFs, 4 MiB each; rendered pages plus images ≤ 4; encrypted PDFs rejected) |
+| Size | fields split across 8,192-token passes; `truncated` when the state didn't fit | each prompt must fit **65,273 input tokens**; input is **never truncated**, oversized requests are rejected |
+| Answer metadata | `guess`, `p_null`, `confidence`, `span` | typed answers keep `guess`; generated ones add the fields above, plus `p_nulls`/`confidences` per list item, `property_spans`, `printed_value`, `null_recovered`, and `*_method` fields |
+| Price | $0.10 / M input | $0.10 / M input **until 2026-12-01 (promotion), then $0.24 / M** |
+
+### Clairic on Cloudflare vs Clairic through OpenRouter
+
+| | Cloudflare Workers AI (direct) | OpenRouter (`cloudflare/clairic`) |
+| --- | --- | --- |
+| Endpoint | `POST …/accounts/{id}/ai/run/@cf/cloudflare/clairic` (response wrapped in `result`) | `POST https://openrouter.ai/api/alpha/extractions` (unwrapped) |
+| Served model | Cloudflare's current deployment | `cloudflare/clairic-20261029` (OpenRouter listing released 2026-11-03) |
+| **Field types** | 13 (above) | **9, the October set**: `compute`, `boolean`, `enum`, `object` → **400** "No matching discriminator" |
+| **New parameters** | all of the above | **none**: `nullable`, `knowledge`, … → **400** "Unrecognized key" |
+| **`null_threshold`** | compute, date, time, datetime, duration | OpenRouter's schema allows it on every type, but **on text, number or list Cloudflare rejects it: HTTP 422** "unknown options ['null_threshold']" (estimate/forecast: 400 from OpenRouter). OpenRouter's reference is out of date here. |
+| Images / PDFs | `images` (data URLs) and `documents` arrays, placed before the state | one `assets` map (`png/jpg/jpeg/webp/pdf`), each referenced by key in `state` or a field's `instructions` |
+| Quantiles, state text | top-level `options.include_quantiles` / `return_state_text` | no `options`. Sent as `provider.options.cloudflare.{include_quantiles, return_state_text}`, which OpenRouter forwards (confirmed live) |
+| Answers | full metadata above | value, span(s), `p_null`, `confidence`, `guess`, estimate statistics, plus OpenRouter's `source`, `spell_confidence`, per-item `confidences`. **Cloudflare's generation metadata (`valid`, `decoder`, `raw`, …) is stripped** |
+| Usage and cost | token counts and passes; no cost (the playground estimates it) | the same counts **plus `cost`**, billed by OpenRouter ($0.10 / M input, $0 output) |
+| Routing extras | — | `provider` routing, `session_id`, `trace`, `user` |
+| Auth | Cloudflare account id + API token | OpenRouter key |
+
+**Live probes through OpenRouter, 2026-11-28** (a few calls, each under $0.0003):
+
+| Request | Result |
+| --- | --- |
+| text field with `null_threshold` | **422** from Cloudflare: "unknown options ['null_threshold']" |
+| `compute` field | **400** from OpenRouter: the type union offers only the 9 original types |
+| text field with `nullable: false` | **400** from OpenRouter: "Unrecognized key: nullable" |
+| date and duration with `null_threshold` | 200 (2026-09-02 at 0.945; 30 days at 0.977) |
+| text, number, date | 200. Text and number came back with 14 output tokens (generated) but without generation metadata |
+
+**What the playground does with this.** The extract task follows Cloudflare's current schema (12 of
+the 13 types; nested `object` fields aren't offered). That means `null_threshold` only where
+Cloudflare accepts it, the new parameters, and their documented exclusions (`knowledge` with
+`source_only`, `source_only` with `null_threshold`). Clairic direct gets all of it. Clairic via
+OpenRouter is limited to its 9 types and the per-type parameters that work end to end (OpenRouter's
+keys that Cloudflare also accepts: `lib/providers/openrouter.mjs` `EXTRACT_PARAMS`). Anything else
+is a 400 that names the difference and points to the direct route. The earlier editor offered
+`null_threshold` on text and number; with the API as it is now, that request failed on both routes.
+
+Everything below is the **2026-10-20 snapshot**. Where it disagrees with this update, this update wins.
+
 ## TL;DR for the playground
 
 | Model | Task | Body `model` | Price | Context | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `@cf/cloudflare/clairic` | extract | `"clairic"` | $0.10 / M input | 65,536 | preview; vision; open weights "soon" |
+| `@cf/cloudflare/clairic` | extract | `"clairic"` | $0.10 / M input (promo until 2026-12-01, then $0.24) | 65,536 | preview; vision; open weights "soon" |
 | `@cf/cloudflare/clef` | decide | `"clef"` | $0.24 / M input | 65,536 | 27B, weights on Hugging Face (`Cloudflare/clef`; OpenRouter calls it "open-source"); vision |
 | `@cf/cloudflare/clef-flash` | decide | `"clef-flash"` | $0.038 / M input | 24,576 | 9B; vision |
 

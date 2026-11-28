@@ -108,7 +108,7 @@ try {
   console.log("\nGET /api/catalog");
   const catalog = await (await fetch(`${BASE}/api/catalog`)).json();
   check("catalog lists both tasks", Boolean(catalog.tasks?.decide && catalog.tasks?.extract));
-  check("catalog publishes extract field types", Object.keys(catalog.tasks?.extract?.types || {}).length === 9);
+  check("catalog publishes extract field types", Object.keys(catalog.tasks?.extract?.types || {}).length === 12);
   check("catalog lists both providers", ["openrouter", "cloudflare"].every((id) => catalog.providers?.some((p) => p.id === id)));
   check("catalog includes Clairic", catalog.models?.some((m) => m.id === "cloudflare:@cf/cloudflare/clairic" && m.task === "extract"));
   check("catalog includes GPT-6 Luna decisions", catalog.models?.some((m) => m.id === "openrouter:openai/gpt-6-luna-decisions"));

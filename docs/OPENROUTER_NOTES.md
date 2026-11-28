@@ -15,9 +15,13 @@ rather than trusting the modality.
 - Request: `model`, `fields` (required); `state` (string, may be empty only with assets),
   `assets` (`{ "<ref>": { type: image|document, format: png|jpg|jpeg|webp|pdf, data_base64 } }`,
   each referenced in `state` or a field's `instructions`), `reference_date`, `provider`,
-  `session_id`, `trace`, `user`. The field types and parameters are Clairic's (text, number, date,
-  time, datetime, duration, list, estimate, forecast). `null_threshold` is rejected on estimate
-  and forecast.
+  `session_id`, `trace`, `user`. The field types and parameters are **Clairic's October set** (text,
+  number, date, time, datetime, duration, list, estimate, forecast). Cloudflare's current API has
+  13 types and new parameters that OpenRouter doesn't accept; see the comparison in
+  [CLOUDFLARE_NOTES.md](CLOUDFLARE_NOTES.md#clairic-on-cloudflare-vs-clairic-through-openrouter).
+  **OpenRouter's reference is wrong about `null_threshold`.** It lists it on every type. On text,
+  number and list fields Cloudflare rejects it (HTTP 422, confirmed live); on estimate and
+  forecast OpenRouter rejects it itself.
 - There is no top-level `options`. Quantiles and state text are the serving provider's own
   options, forwarded by slug: `provider.options.cloudflare.{include_quantiles, return_state_text}`.
   The API reference only says "when requested through provider options". **Confirmed live:**

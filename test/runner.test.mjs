@@ -311,3 +311,39 @@ test("openrouter extract: Clairic goes to /api/alpha/extractions with provider o
   const asDecide = await run({ target: "openrouter:cloudflare/clairic", state: "x", questions: QUESTIONS });
   assert.equal(asDecide.status, 400, "Clairic is an extract model");
 });
+
+test("extract follows Cloudflare's current schema; OpenRouter gets only what works through it", async () => {
+  const { run, calls } = setup({ PLAYGROUND_MOCK: "1" });
+  const cases = [
+    [{ a: { type: "text", null_threshold: 0.3 } }, /does not take a "null_threshold"/],
+    [{ a: { type: "enum" } }, /requires `enum`/],
+    [{ a: { type: "number", knowledge: true, source_only: true } }, /can't be combined/],
+    [{ a: { type: "date", source_only: true, null_threshold: 0.4 } }, /can't be combined/],
+  ];
+  for (const [fields, pattern] of cases) {
+    const { status, payload } = await run({ task: "extract", target: "cloudflare:@cf/cloudflare/clairic", state: "x", fields });
+    assert.equal(status, 400, JSON.stringify(fields));
+    assert.match(payload.error, pattern);
+  }
+  const direct = await run({
+    task: "extract",
+    target: "cloudflare:@cf/cloudflare/clairic",
+    state: "4 pallets at $250.00, shipping $80.00",
+    fields: { total: { type: "compute", decimals: 2 }, status: { type: "enum", enum: ["paid", "unpaid"], nullable: false }, rush: { type: "boolean" } },
+  });
+  assert.equal(direct.status, 200, JSON.stringify(direct.payload));
+  assert.ok(["paid", "unpaid"].includes(direct.payload.answers.status.value));
+  assert.equal(typeof direct.payload.answers.rush.value, "boolean");
+
+  const viaOpenRouter = (fields) => run({ task: "extract", target: "openrouter:cloudflare/clairic", state: "x", fields });
+  const newType = await viaOpenRouter({ total: { type: "compute" } });
+  assert.equal(newType.status, 400);
+  assert.match(newType.payload.error, /does not support compute/);
+  const newParam = await viaOpenRouter({ total: { type: "number", knowledge: true } });
+  assert.equal(newParam.status, 400);
+  assert.match(newParam.payload.error, /doesn't pass to Clairic/);
+  assert.match(newParam.payload.hint, /Cloudflare directly/);
+  const supported = await viaOpenRouter({ issued: { type: "date", null_threshold: 0.3 }, total: { type: "number", decimals: 2, unit: "USD" } });
+  assert.equal(supported.status, 200, JSON.stringify(supported.payload));
+  assert.equal(calls.length, 0);
+});

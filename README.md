@@ -36,24 +36,32 @@ ships PyTorch weights, so it needs a one-time conversion: `tools/export_beveridg
 | `score` | rate against ordered levels | a probability-weighted score, a probability per level, confidence |
 | `box` | find something in an image (experimental, Jev 1.14; see the image caveat below) | four edges as fractions of the image, confidence |
 
-**Extract** (`fields`): the System One extraction schema, from Cloudflare's Clairic.
+**Extract** (`fields`): the System One extraction schema, from Cloudflare's Clairic, as its current API
+defines it (re-read 2026-11-28; it changed in November, see [docs/CLOUDFLARE_NOTES.md](docs/CLOUDFLARE_NOTES.md)).
 
 | Type | Parameters | You get back |
 | --- | --- | --- |
-| `text` | — | a verbatim span of the input, with `[start, end]` offsets |
-| `number` | `unit`, `decimals`, `integer` | a number read from or computed from the input |
-| `date` / `time` / `datetime` | — | ISO values, read or computed (e.g. issue date + net 30) |
-| `duration` | `unit` (seconds…years), `integer`, `decimals` | a length of time |
-| `list` | `items` (`text` / `number` / `date`), `decimals` | every match in input order, with spans |
+| `text` | `nullable`, `knowledge`, `pattern`, `minLength`, `maxLength` | text from the input, with `[start, end]` offsets when it's there |
+| `number` | `unit`, `decimals`, `integer`, `nullable`, `knowledge`, `source_only`, `minimum`, `maximum` | a number read from the input |
+| `compute` | `unit`, `decimals`, `integer`, `null_threshold` | a number derived from the input (totals, differences) |
+| `date` / `time` / `datetime` | `null_threshold`, `source_only` | ISO values, read or computed (e.g. issue date + net 30) |
+| `duration` | `unit` (seconds…years), `integer`, `decimals`, `null_threshold` | a length of time |
+| `boolean` | `nullable` | true / false |
+| `enum` | `enum` (the values), `nullable` | one of the listed values |
+| `list` | `items` (`text` / `number` / `date`), `decimals`, `integer`, `unit`, `knowledge`, `source_only`, `max_items` | every match in input order, with spans |
 | `estimate` | `min`, `max`, `step`, `scale` (`linear`/`log`), `unit` | median, mean, 80% interval (`p10`–`p90`), `p_below`/`p_above` |
 | `forecast` | `horizon` (1–64), `interval`, `min`, `max`, `scale`, `unit` | one median + 80% interval per future step |
 
-`text`, `number`, `date`, `time`, `datetime` and `duration` also take `null_threshold` (0–1].
-Each type accepts only its own parameters plus `instructions`; anything else is rejected.
+Each type takes only its own parameters plus `instructions`; anything else is rejected, as
+Cloudflare does. **Through OpenRouter, Clairic has the older surface**: the original 9 types (no
+`compute`, `boolean` or `enum`), none of the new parameters, and `null_threshold` only on dates,
+times and durations. The playground rejects the rest up front and says why.
 
-Every scalar extraction answer also carries `p_null` (the probability that the value is not
-in the input) and `confidence`. When `p_null` crosses `null_threshold` (default 0.5), the
-value is `null`, and `guess` shows what the model would otherwise have picked.
+Single-value answers carry `p_null` (the probability that the value is not in the input) and
+`confidence`. Read answers (compute, dates, times, durations) also give `guess`, the best candidate
+even when `value` is null at their `null_threshold` (default 0.5). Generated answers (text, number,
+boolean, enum) report whether they satisfied the field's shape (`valid`, `complete`,
+`failure_reason`). Cloudflare returns those directly; OpenRouter strips them.
 
 ## Run it
 

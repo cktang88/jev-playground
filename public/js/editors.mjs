@@ -72,6 +72,11 @@ export function nextId(items, type) {
 
 function parseParam(param, raw) {
   if (param.kind === "bool") return raw ? true : undefined;
+  if (param.kind === "optional_bool") return raw === "true" ? true : raw === "false" ? false : undefined;
+  if (param.kind === "values") {
+    const values = String(raw ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+    return values.length ? values : undefined;
+  }
   if (raw === undefined || raw === null || String(raw).trim() === "") return undefined;
   const text = String(raw).trim();
   switch (param.kind) {
@@ -193,7 +198,10 @@ function paramControl(item, param, changed) {
     return h("label", { class: "bool" }, h("input", { type: "checkbox", checked: Boolean(value), onchange: (event) => set(event.target.checked) }), param.label);
   }
   let control;
-  if (param.kind === "enum") {
+  if (param.kind === "optional_bool") {
+    control = h("select", { onchange: (event) => set(event.target.value) },
+      ["", "true", "false"].map((option) => h("option", { value: option, text: option || "(default)", selected: option === (value ?? "") })));
+  } else if (param.kind === "enum") {
     control = h("select", { onchange: (event) => set(event.target.value) },
       param.required ? null : h("option", { value: "", text: "(default)" }),
       param.options.map((option) => h("option", { value: option, text: option, selected: option === value })),

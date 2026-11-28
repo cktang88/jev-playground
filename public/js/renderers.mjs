@@ -124,6 +124,12 @@ function renderScalar(answer, { item, stateText }) {
       ["span", answer.span ? `[${answer.span.join(", ")}]` : undefined],
       ["read from", answer.source],
       ["spelling confidence", typeof answer.spell_confidence === "number" ? formatPercent(answer.spell_confidence) : undefined],
+      // Cloudflare's generated answers (text, number, boolean, enum, source_only fields)
+      ["as printed", answer.printed_value ?? undefined],
+      ["valid", typeof answer.valid === "boolean" ? String(answer.valid) : undefined],
+      ["complete", typeof answer.complete === "boolean" ? String(answer.complete) : undefined],
+      ["decoder", answer.decoder],
+      ["failure", answer.failure_reason],
     ]),
     confidenceNote(answer.confidence),
   );
@@ -251,6 +257,9 @@ const RENDERERS = {
   time: renderScalar,
   datetime: renderScalar,
   duration: renderScalar,
+  compute: renderScalar,
+  boolean: renderScalar,
+  enum: renderScalar,
   list: renderList,
   estimate: renderEstimate,
   forecast: renderForecast,
