@@ -108,10 +108,13 @@ The API only answers requests that a page on the playground could have sent: a l
 
 ## Using the playground
 
-1. **Task & models.** Pick *Decide* or *Extract*, then tick one or more models. If you
-   tick several, one click runs them all in parallel. Each card then shows every model's
-   answer to the same question, with an *agree / disagree* line on top. The run table
-   compares latency, input tokens, and cost (marked `est.` when computed from list price).
+1. **Models.** Pick *Decide* or *Extract*. The selected models show as chips (× removes one).
+   Choose a ready-made comparison from the dropdown, or open *Browse all models* to search
+   the catalog, grouped by provider (hover a model for its details). With several models
+   selected, one click runs them all in parallel. Each question then shows an *agree /
+   disagree* line and one compact row per model (answer, key number, confidence), with the
+   full answers one click away. The run table compares latency and cost (`est.` when
+   computed from the list price; hover for token counts).
 2. **State.** Paste text or JSON, or start from a preset. Attach up to four images (drop,
    paste, or pick a file) for vision models and `box` questions. Workers AI documents its
    image format. OpenRouter's decisions schema has no image field, so the playground sends

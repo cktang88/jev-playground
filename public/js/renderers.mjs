@@ -274,6 +274,51 @@ export function renderAnswer(answer, ctx) {
   }
 }
 
+// One line per answer for the side-by-side view: the answer itself (`main`), its key number
+// (`detail`), a 0-1 value for a small bar (`bar`), and confidence when the model reports one.
+export function summarize(answer, item) {
+  if (!answer || typeof answer !== "object") return { main: "no answer", muted: true };
+  const conf = typeof answer.confidence === "number" ? answer.confidence : null;
+  switch (answer.type) {
+    case "noul":
+      return { main: answer.noul >= 0.5 ? "yes" : "no", detail: `${formatPercent(answer.noul)} yes`, bar: answer.noul };
+    case "choice": {
+      const p = answer.probabilities?.[answer.choice];
+      return { main: answer.choice, detail: typeof p === "number" ? formatPercent(p) : null, bar: typeof p === "number" ? p : null, conf };
+    }
+    case "score": {
+      const levels = Object.keys(answer.legend || answer.probabilities || {}).length || item?.criteria?.length || 0;
+      const max = Math.max(levels - 1, 1);
+      const legend = answer.legend || {};
+      const nearest = legend[String(Math.round(answer.score))] ?? item?.criteria?.[Math.round(answer.score)];
+      return { main: `${formatNumber(answer.score, 2)} / ${max}`, detail: nearest ? guidanceText(nearest) : null, bar: answer.score / max, conf };
+    }
+    case "box":
+      return { main: "box", detail: answer.box ? ["left", "top", "right", "bottom"].map((k) => formatNumber(answer.box[k], 2)).join(" · ") : null, conf };
+    case "refusal":
+      return { main: "declined to answer", muted: true };
+    case "list": {
+      const values = Array.isArray(answer.value) ? answer.value.map(formatValue) : [];
+      return { main: values.length ? values.join(", ") : "(empty)", muted: !values.length, conf };
+    }
+    case "estimate":
+      return { main: `${formatValue(answer.median ?? answer.value)}${unitSuffix(item)}`, detail: `80%: ${formatValue(answer.p10)} – ${formatValue(answer.p90)}`, conf };
+    case "forecast": {
+      const { median, p10, p90 } = forecastSeries(answer);
+      return { main: `${formatValue(median[0])}${unitSuffix(item)}`, detail: `next of ${median.length}; 80%: ${formatValue(p10[0])} – ${formatValue(p90[0])}`, conf };
+    }
+    default: {
+      const isNull = answer.value === null || answer.value === undefined;
+      return {
+        main: isNull ? "null" : `${formatValue(answer.value)}${unitSuffix(item)}`,
+        muted: isNull,
+        detail: typeof answer.p_null === "number" && answer.p_null >= 0.01 ? `p(null) ${formatPercent(answer.p_null)}` : null,
+        conf,
+      };
+    }
+  }
+}
+
 // A short comparable value per answer, used to show agreement across models.
 export function headline(answer) {
   if (!answer) return null;

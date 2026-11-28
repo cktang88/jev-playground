@@ -12,32 +12,37 @@
 
   <header class="page-head">
     <h1>System One Playground</h1>
-    <p class="lede">
-      System One models never write prose. Hand them some state and a set of typed questions or fields, and
-      they answer in one pass with calibrated numbers your code can act on. Run the same request against
-      Jev, Clef, Clairic, GPT-6 Luna and every other decisions model on OpenRouter or Cloudflare Workers AI,
-      side by side.
-    </p>
-    <div class="badges" id="provider-badges"><span class="badge is-unknown"><span class="dot"></span>loading&hellip;</span></div>
+    <p class="lede">Ask typed questions about a piece of text and compare how decision models answer, side by side.</p>
+    <p class="status-line" id="provider-badges">Loading models&hellip;</p>
   </header>
 
   <main>
     <section class="panel" aria-labelledby="models-heading">
-      <h2 id="models-heading">1 &middot; Task &amp; models</h2>
-      <div class="segmented" id="task-tabs" role="group" aria-label="Task"></div>
+      <div class="panel-head">
+        <h2 id="models-heading">1 &middot; Models</h2>
+        <div class="segmented" id="task-tabs" role="group" aria-label="Task"></div>
+      </div>
       <p class="task-summary" id="task-summary"></p>
-      <div class="model-tools">
-        <input type="text" id="model-search" placeholder="Filter models (name, id, provider)" aria-label="Filter models" />
-        <label class="checkline" style="margin:0"><input type="checkbox" id="mock-toggle" /> <span>Mock (offline, no key)</span></label>
+      <div class="selected-bar">
+        <div class="chips" id="selected-chips" aria-live="polite"></div>
       </div>
-      <div class="model-groups" id="model-list" aria-live="polite"></div>
-      <div class="custom-model">
-        <select id="custom-provider" aria-label="Provider for a custom model"></select>
-        <input type="text" id="custom-model" placeholder="Custom model id, e.g. typesafe/jev-1.15" aria-label="Custom model id" />
-        <button type="button" id="custom-add">Add model</button>
+      <div class="picker-tools">
+        <select id="quick-compare" aria-label="Pick a ready-made comparison"></select>
+        <label class="checkline" style="margin:0" title="Answers are synthesized locally: no keys, no cost"><input type="checkbox" id="mock-toggle" /> <span>Mock answers</span></label>
       </div>
-      <p class="selection-line" id="selection-line"></p>
-      <div class="row" id="quick-compare"></div>
+      <details class="browse" id="browse">
+        <summary id="browse-summary">Browse all models</summary>
+        <input type="text" id="model-search" placeholder="Search models by name, id or provider" aria-label="Search models" />
+        <div class="model-groups" id="model-list" aria-live="polite"></div>
+        <details class="custom-details">
+          <summary>Add a model by id</summary>
+          <div class="custom-model">
+            <select id="custom-provider" aria-label="Provider for a custom model"></select>
+            <input type="text" id="custom-model" placeholder="e.g. typesafe/jev-1.15" aria-label="Custom model id" />
+            <button type="button" id="custom-add">Add</button>
+          </div>
+        </details>
+      </details>
       <p class="warnings" id="catalog-warnings" hidden></p>
     </section>
 

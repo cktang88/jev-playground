@@ -1,8 +1,9 @@
 import { clear, formatCost, formatMs, guidanceText, h } from "./dom.mjs";
-import { headline, renderAnswer } from "./renderers.mjs";
+import { headline, renderAnswer, summarize } from "./renderers.mjs";
 
-// Results for one run across N models: a per-model summary table, then one card
-// per question/field with every model's answer stacked inside it.
+// Results for one run across N models: a short per-model table, then one card per
+// question/field. With one model a card shows the full answer; with several it shows one
+// compact row per model (answer, key number, confidence) and the full answers on request.
 
 const KEY_VARS = { openrouter: "$OPENROUTER_API_KEY", cloudflare: "$CLOUDFLARE_API_TOKEN" };
 
@@ -31,19 +32,19 @@ function statusCell(result) {
 
 function runTable(results) {
   return h("table", { class: "runs" },
-    h("thead", null, h("tr", null, ["Model", "Status", "Latency", "Input tokens", "Cost", "Served by"].map((label) => h("th", { text: label })))),
+    h("thead", null, h("tr", null, ["Model", "Status", "Latency", "Cost"].map((label) => h("th", { text: label })))),
     h("tbody", null, results.map((result) => {
       const payload = result.payload || {};
       const usage = payload.usage || {};
+      const served = payload.ok ? [payload.model, payload.meta?.served_by].filter(Boolean).join(" · ") : result.target;
+      const costTitle = [usage.input_tokens !== undefined ? `${usage.input_tokens} input tokens` : null, usage.cost_estimated ? "estimated from the list price" : null].filter(Boolean).join(", ");
       return h("tr", null,
-        h("td", null, h("strong", { text: result.label }), h("div", { class: "small", text: result.target })),
+        h("td", null, h("strong", { text: result.label }), h("div", { class: "small", text: served })),
         statusCell(result),
-        h("td", { class: "num", text: result.pending ? "" : formatMs(payload.latency_ms) }),
-        h("td", { class: "num", text: payload.ok ? String(usage.input_tokens ?? "—") : "" }),
-        h("td", { class: "num", title: usage.cost_estimated ? "Estimated from the catalog's input price" : "", text: payload.ok ? `${formatCost(usage.cost)}${usage.cost_estimated ? " est." : ""}` : "" }),
-        h("td", { class: "small" },
-          payload.ok ? [payload.model, payload.meta?.served_by].filter(Boolean).join(" · ") : "",
-          payload.ok && payload.meta?.load_ms ? h("div", { text: `first load ${(payload.meta.load_ms / 1000).toFixed(1)} s (not in latency)` }) : null),
+        h("td", { class: "num" },
+          result.pending ? "" : formatMs(payload.latency_ms),
+          payload.ok && payload.meta?.load_ms ? h("div", { class: "small", text: `+ ${(payload.meta.load_ms / 1000).toFixed(1)} s first load` }) : null),
+        h("td", { class: "num", title: costTitle, text: payload.ok ? `${formatCost(usage.cost)}${usage.cost_estimated ? " est." : ""}` : "" }),
       );
     })),
   );
@@ -59,18 +60,43 @@ function consensus(answers) {
   return h("p", { class: "consensus", text: `Models disagree: ${parts.join(" · ")}` });
 }
 
+// Which cards have their full answers open, kept across the re-renders progress updates cause.
+const openDetails = new Set();
+
+function compareRow(result, id, item) {
+  if (result.pending) return h("div", { class: "cmp-row pending" }, h("span", { class: "cmp-model", text: result.label }), h("span", { class: "small", text: result.progress || "running…" }));
+  if (!result.payload.ok) return h("div", { class: "cmp-row failed" }, h("span", { class: "cmp-model", text: result.label }), h("span", { class: "small", text: "failed: see the table above" }));
+  const sum = summarize(result.payload.answers?.[id], item);
+  const bar = typeof sum.bar === "number" ? Math.max(0, Math.min(1, sum.bar)) : null;
+  return h("div", { class: "cmp-row" },
+    h("span", { class: "cmp-model", text: result.label }),
+    h("span", { class: `cmp-main${sum.muted ? " value-null" : ""}`, text: sum.main }),
+    h("span", { class: "cmp-detail" },
+      sum.detail || "",
+      bar === null ? null : h("span", { class: "mini-track" }, h("span", { class: "mini-fill", style: { width: `${bar * 100}%` } }))),
+    h("span", { class: "cmp-conf", title: "Confidence: how sure the model is, separate from the probability", text: typeof sum.conf === "number" ? `conf ${Math.round(sum.conf * 100)}%` : "" }),
+  );
+}
+
 function itemCard(id, item, results, ctx) {
   const done = results.filter((result) => result.payload?.ok);
-  const multi = results.length > 1;
-  const blocks = done.map((result) => h("div", { class: "model-block" },
-    multi ? h("p", { class: "model-label" }, h("span", { text: result.label }), h("span", { class: "mono", text: formatMs(result.payload.latency_ms) })) : null,
-    renderAnswer(result.payload.answers?.[id], { item, images: ctx.images, stateText: result.payload.meta?.state_text || ctx.stateText }),
-  ));
-  return h("article", { class: "card" },
+  const full = (result) => renderAnswer(result.payload.answers?.[id], { item, images: ctx.images, stateText: result.payload.meta?.state_text || ctx.stateText });
+  const head = [
     h("div", { class: "card-head" }, h("h3", { class: "card-title", text: id }), h("span", { class: "pill", text: item.type })),
     item.instructions ? h("p", { class: "card-sub", text: guidanceText(item.instructions) }) : null,
+  ];
+  if (results.length === 1) {
+    return h("article", { class: "card" }, head,
+      done.length ? full(done[0]) : h("p", { class: "empty", text: results[0].pending ? "Waiting for the answer…" : "No answer: see the error above." }));
+  }
+  const more = h("details", { class: "more", open: openDetails.has(id), ontoggle: (event) => (event.target.open ? openDetails.add(id) : openDetails.delete(id)) },
+    h("summary", { text: "Show each model's full answer" }),
+    done.map((result) => h("div", { class: "model-block" }, h("p", { class: "model-label" }, h("span", { text: result.label })), full(result))),
+  );
+  return h("article", { class: "card" }, head,
     consensus(done.map((result) => result.payload.answers?.[id])),
-    blocks.length ? blocks : h("p", { class: "empty", text: results.some((result) => result.pending) ? "Waiting for answers…" : "No model answered — see the errors above." }),
+    h("div", { class: "cmp" }, results.map((result) => compareRow(result, id, item))),
+    done.length ? more : null,
   );
 }
 

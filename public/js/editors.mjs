@@ -167,7 +167,7 @@ function criteriaEditor(item, spec, changed) {
     box.append(h("p", { class: "criteria-note", text: `At least ${spec.criteria.min} options. The key is what comes back as the answer.` }));
     item.criteria.forEach((row, index) => {
       box.append(
-        h("div", { class: "opt-row" },
+        h("div", { class: "opt-row option-row" },
           textInput(row.key, "option_key", (value) => { row.key = value; changed(); }),
           textInput(row.value, spec.criteria.valueLabel, (value) => { row.value = value; changed(); }),
           h("button", { type: "button", class: "tiny danger", "aria-label": "Remove option", text: "×", onclick: () => { item.criteria.splice(index, 1); changed(true); } }),

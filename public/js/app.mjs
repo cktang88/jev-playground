@@ -1,7 +1,7 @@
 import * as api from "./api.mjs";
 import { $, clear, h } from "./dom.mjs";
 import { blankItem, makeItem, renderAddButtons, renderItems, reviveItem, toApiItems } from "./editors.mjs";
-import { customDescriptor, renderModelPicker } from "./models.mjs";
+import { customDescriptor, renderModelPicker, renderSelectedChips } from "./models.mjs";
 import { DECIDE_DEFAULT_ITEMS, DECIDE_PRESETS, EXTRACT_PRESETS } from "./presets.mjs";
 import { renderRaw, renderResults } from "./results.mjs";
 import * as store from "./store.mjs";
@@ -105,15 +105,18 @@ function applyPreset(task, preset, { withItems = false } = {}) {
 
 // ---- rendering ----------------------------------------------------------------
 
+// One quiet line: what's usable right now. Setup details live in each provider's tooltip.
 function renderBadges() {
-  const badges = clear(el.badges);
-  if (state.catalog.mock) badges.append(h("span", { class: "badge is-mock" }, h("span", { class: "dot" }), "server mock mode"));
+  const line = clear(el.badges);
+  const parts = [];
+  if (state.catalog.mock) parts.push(h("span", { class: "status warn", text: "Mock mode: answers are synthesized" }));
   for (const provider of state.catalog.providers) {
-    badges.append(h("span", { class: `badge ${provider.configured ? "is-live" : "is-off"}`, title: provider.hint || `${provider.label} is ready` },
-      h("span", { class: "dot" }), `${provider.label}: ${provider.configured ? "ready" : `needs ${provider.missing.join(" + ")}`}`));
+    const ready = provider.configured;
+    parts.push(h("span", { class: `status ${ready ? "ok" : "off"}`, title: ready ? `${provider.label} is ready` : provider.hint || "" },
+      `${provider.label}: ${ready ? "ready" : "not set up"}`));
   }
-  const live = state.catalog.models.filter((model) => model.source === "live").length;
-  badges.append(h("span", { class: "badge is-unknown" }, h("span", { class: "dot" }), `${state.catalog.models.length} models${live ? ` (${live} live)` : ""}`));
+  parts.push(h("span", { class: "status", text: `${state.catalog.models.length} models` }));
+  parts.forEach((part, i) => line.append(...(i ? [h("span", { class: "sep", text: "·" }), part] : [part])));
 }
 
 function renderTaskTabs() {
@@ -136,7 +139,7 @@ function renderModels() {
       const set = state.selected[state.task];
       if (set.has(id)) set.delete(id);
       else set.add(id);
-      renderSelectionLine();
+      renderSelection();
       renderRunLabel();
       persist();
     },
@@ -148,7 +151,7 @@ function renderModels() {
       persist();
     },
   });
-  renderSelectionLine();
+  renderSelection();
 }
 
 // One-click selections for the comparisons people run most.
@@ -163,20 +166,23 @@ const QUICK_COMPARES = [
   { label: "Jev vs every local model", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX", "browser:beveridge-large-c", "browser:LiquidAI/d1-2B-ONNX", "browser:LiquidAI/d1-Omni-2B-ONNX"] },
 ];
 
+// A dropdown, not a wall of buttons: picking an entry replaces the selection.
 function renderQuickCompare() {
   clear(el.quickCompare);
   const known = new Set(allModels().filter((model) => model.task === state.task).map((model) => model.id));
   const options = QUICK_COMPARES.filter((preset) => preset.targets.every((target) => known.has(target)));
-  if (!options.length) return;
-  el.quickCompare.append(h("span", { class: "lbl", style: { margin: 0 }, text: "Quick compare:" }));
-  for (const preset of options) {
-    el.quickCompare.append(h("button", { type: "button", class: "tiny", text: preset.label, onclick: () => {
-      state.selected[state.task] = new Set(preset.targets);
-      renderModels();
-      renderRunLabel();
-      persist();
-    } }));
-  }
+  el.quickCompare.hidden = options.length === 0;
+  el.quickCompare.append(h("option", { value: "", text: "Ready-made comparisons…" }));
+  options.forEach((preset) => el.quickCompare.append(h("option", { value: preset.label, text: preset.label })));
+  el.quickCompare.onchange = () => {
+    const preset = options.find((entry) => entry.label === el.quickCompare.value);
+    el.quickCompare.value = "";
+    if (!preset) return;
+    state.selected[state.task] = new Set(preset.targets);
+    renderModels();
+    renderRunLabel();
+    persist();
+  };
 }
 
 // Rebuilt only when the task changes, so filtering or ticking models keeps the chosen provider.
@@ -188,11 +194,19 @@ function renderCustomProviders() {
   }
 }
 
-function renderSelectionLine() {
-  const count = state.selected[state.task].size;
-  el.selectionLine.textContent = count === 0
-    ? "Select at least one model."
-    : count === 1 ? "1 model selected. Select more to compare them side by side." : `${count} models selected — they run in parallel and results line up per ${taskSpec().itemNoun}.`;
+function renderSelection() {
+  renderSelectedChips(el.selectedChips, {
+    models: allModels(),
+    selected: state.selected[state.task],
+    onRemove: (id) => {
+      state.selected[state.task].delete(id);
+      renderModels();
+      renderRunLabel();
+      persist();
+    },
+  });
+  const count = allModels().filter((model) => model.task === state.task).length;
+  el.browseSummary.textContent = `Browse all ${count} models`;
 }
 
 function renderPresets() {
@@ -433,7 +447,8 @@ function bind() {
   el.customProvider = $("#custom-provider");
   el.customModel = $("#custom-model");
   el.customAdd = $("#custom-add");
-  el.selectionLine = $("#selection-line");
+  el.selectedChips = $("#selected-chips");
+  el.browseSummary = $("#browse-summary");
   el.quickCompare = $("#quick-compare");
   el.warnings = $("#catalog-warnings");
   el.presets = $("#presets");
