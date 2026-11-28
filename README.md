@@ -156,6 +156,8 @@ public/js/local/           in-browser models: kev*.mjs (Kev 0.6B), bev*.mjs (Bev
 tools/export_beveridge.py  converts Beveridge-Large-C into models/beveridge-large-c/ (ONNX + head)
 tools/check_beveridge.mjs  checks the JS Beveridge port against the Python package's answers
 tools/check_d1.mjs         checks the JS d1 port against Liquid's own runtime (test/fixtures/d1-*reference.json)
+tools/check_kev.mjs        checks the JS Kev packing against the model card's reference code, then runs Kev
+tools/reference/           scripts that produce the reference fixtures with the original implementations
 models/                    locally converted models, served at /models/ (gitignored)
 test/runner.test.mjs       unit tests for adapters and the pipeline (fetch faked)
 test/kev-core.test.mjs     Kev request packing and decoding
@@ -166,7 +168,8 @@ docs/CONTRACT.md           the HTTP interface, exactly
 docs/EXTENDING.md          how to add a provider, a model, a task, or a type
 docs/OPENROUTER_NOTES.md   research notes: OpenRouter decisions API
 docs/CLOUDFLARE_NOTES.md   research notes: Workers AI Clairic and Clef
-docs/LOCAL_MODELS.md       Kev 0.6B and Beveridge-Large-C in the browser: setup, accuracy, internals
+docs/LOCAL_MODELS.md       the in-browser models: setup, accuracy, internals
+docs/PORTING.md            how each model was ported to the browser and proven against its original
 ```
 
 ## Tests

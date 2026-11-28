@@ -1,5 +1,8 @@
 # Local models: Kev 0.6B, Beveridge-Large-C and Liquid d1-2B / d1-Omni-2B in the browser
 
+How each port was done, which source maps to which JavaScript, and how it was verified against
+the original implementation: [PORTING.md](PORTING.md).
+
 Four open decision models run entirely in the browser tab, next to the hosted ones. Ticking
 one runs it on this machine's GPU through WebGPU (Beveridge falls back to the CPU through WASM;
 Kev and d1 need WebGPU). Nothing is sent anywhere, there is no key, and runs are free. They answer the same `noul` / `choice` /
