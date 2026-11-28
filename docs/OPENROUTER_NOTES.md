@@ -2,6 +2,30 @@
 Public docs/API only. Sections 1–7 were fetched 2026-09-18; the 2026-10-20 update below supersedes
 them where they disagree. No authenticated calls were made.
 
+## Update 2026-11-28: which d1-ultra is `liquid/d1-ultra`?
+
+Asked to add [`liquid/d1-ultra`](https://openrouter.ai/liquid/d1-ultra) as the latest d1 (a
+"d1.3"). It isn't. I checked the models API, the `model` field of live responses, and Liquid's
+docs ([d1.2](https://docs.liquid.ai/lfm/models/d1),
+[deprecations](https://docs.liquid.ai/lfm/help/deprecations#deprecated-api-models)):
+
+| OpenRouter id | Serves (live `model` field) | Context | Status |
+| --- | --- | --- | --- |
+| `liquid/d1-ultra` | `liquid/d1-ultra-20261015` | 32,768 | **the original d1-ultra, deprecated by Liquid**: "still served … no longer updated", Noul/Choice/Score only, no audio or new question types |
+| `liquid/d1.2-ultra` | `liquid/d1.2-ultra-20261116` | 65,536 | **latest**: Liquid's "most capable decision model", and the recommended replacement for d1-ultra |
+| `~liquid/d1-ultra-latest` | `liquid/d1.2-ultra-20261116` | 65,536 | alias, so it follows d1.2-ultra today |
+| `liquid/d1.3-ultra`, `liquid/d1.3` | — | — | **404**: no d1.3 on OpenRouter, and none in Liquid's docs |
+
+All cost $0.042 per M input tokens. Liquid's d1.2 docs add new tasks (value reads, spans, boxes,
+estimates, multi-select choices) and up to 128 questions on Liquid's own API. OpenRouter's
+decisions schema carries noul, choice, score and box, so that's what the playground offers there.
+Box on d1.2-ultra, and images through OpenRouter generally, are unconfirmed.
+
+Live on the playground's support-ticket preset (churn noul, intent choice, urgency score):
+d1-ultra gave churn 0.201, billing at 1.00, urgency 2.28. d1.2-ultra gave 0.117, billing at 0.91,
+urgency 1.91. Each took about 0.2 s and cost $0.000015. The alias returned exactly d1.2-ultra's
+answers. Jev 1.14 on the same request gave 0.330, billing, and 2.18.
+
 ## Update 2026-11-28: an Extractions API (Cloudflare Clairic), refusals, more models
 
 **Extractions.** OpenRouter added a second System One endpoint for extraction-style models:

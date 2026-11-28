@@ -113,6 +113,7 @@ try {
   check("catalog includes Clairic", catalog.models?.some((m) => m.id === "cloudflare:@cf/cloudflare/clairic" && m.task === "extract"));
   check("catalog includes GPT-6 Luna decisions", catalog.models?.some((m) => m.id === "openrouter:openai/gpt-6-luna-decisions"));
   check("catalog includes local Kev 0.6B", catalog.models?.some((m) => m.id === "browser:onnx-community/kev-0.6b-ONNX" && m.runtime === "browser"));
+  check("catalog lists Liquid's d1-ultra (deprecated) and d1.2-ultra", ["openrouter:liquid/d1-ultra", "openrouter:liquid/d1.2-ultra", "openrouter:~liquid/d1-ultra-latest"].every((id) => catalog.models?.some((m) => m.id === id)));
   check("catalog includes Clairic via OpenRouter as an extract model", catalog.models?.some((m) => m.id === "openrouter:cloudflare/clairic" && m.task === "extract"));
   const orClairic = await post("/api/extract", { target: "openrouter:cloudflare/clairic", state: "Invoice INV-2291 total $1080.", fields: { total: { type: "number" } } });
   check("Clairic via OpenRouter runs (mock) and previews the extractions endpoint", orClairic.status === 200 && /\/api\/alpha\/extractions$/.test(orClairic.json?.upstream?.url || ""));
