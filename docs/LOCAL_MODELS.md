@@ -1,23 +1,23 @@
-# Local models: Kev 0.6B and Beveridge-Large-C in the browser
+# Local models: Kev 0.6B, Beveridge-Large-C and Liquid d1-2B in the browser
 
-Two open decision models run entirely in the browser tab, next to the hosted ones. Ticking
-one runs it on this machine's GPU through WebGPU (Beveridge falls back to the CPU through WASM;
-Kev needs WebGPU). Nothing is sent anywhere, there is no key, and runs are free. They answer the same `noul` / `choice` /
+Three open decision models run entirely in the browser tab, next to the hosted ones. Ticking
+one runs it on this machine's GPU through WebGPU (Beveridge and d1 fall back to the CPU through
+WASM; Kev needs WebGPU). Nothing is sent anywhere, there is no key, and runs are free. They answer the same `noul` / `choice` /
 `score` questions as Jev, so one click ("Quick compare") runs Jev and the local models side by side.
 
-| | Kev 0.6B | Beveridge-Large-C |
-| --- | --- | --- |
-| Source | [`onnx-community/kev-0.6b-ONNX`](https://huggingface.co/onnx-community/kev-0.6b-ONNX) (of [`jaredpalmer/kev-0.6b`](https://huggingface.co/jaredpalmer/kev-0.6b)) | [`sathiskumarjothi0/Beveridge-Large-C`](https://huggingface.co/sathiskumarjothi0/Beveridge-Large-C) |
-| Architecture | Qwen3-0.6B + LoRA + pointer head, one ONNX graph | ModernBERT-large (395M) + 3.5M-parameter decision network |
-| How it runs here | transformers.js loads the graph; `kev-core.mjs` packs the request and reads the option logits | ONNX encoder on onnxruntime-web; decision network, prompt building and feature extraction ported to JavaScript (`bev-*.mjs`) |
-| Download | 335 MB (`q4f16`, GPUs with `shader-f16`) / 375 MB (`q4`, other GPUs), from Hugging Face, once | ~420 MB from this server (after converting it once, below), cached in the browser |
-| Backends | WebGPU only | WebGPU, or WASM (multi-threaded) |
-| Setup | none | `tools/export_beveridge.py` once |
-| Limits | 1–255 options; the state is cut so each question fits 8,192 tokens | 16 questions; 300 options; 4,096 tokens |
-| Confidence | derived locally from the option distribution (Kev returns only probabilities) | the model's own: probability of the chosen option, after its calibrated temperatures |
-| Also hosted | Kev 4B on OpenRouter (`jaredpalmer/kev-4b`) | — |
+| | Kev 0.6B | Beveridge-Large-C | Liquid d1-2B |
+| --- | --- | --- | --- |
+| Source | [`onnx-community/kev-0.6b-ONNX`](https://huggingface.co/onnx-community/kev-0.6b-ONNX) (of [`jaredpalmer/kev-0.6b`](https://huggingface.co/jaredpalmer/kev-0.6b)) | [`sathiskumarjothi0/Beveridge-Large-C`](https://huggingface.co/sathiskumarjothi0/Beveridge-Large-C) | [`LiquidAI/d1-2B-ONNX`](https://huggingface.co/LiquidAI/d1-2B-ONNX) @`2fd6148` (Liquid's official export of [`LiquidAI/d1-2B`](https://huggingface.co/LiquidAI/d1-2B)) |
+| Architecture | Qwen3-0.6B + LoRA + pointer head, one ONNX graph | ModernBERT-large (395M) + 3.5M-parameter decision network | LFM3-VL-2B post-trained for one-pass typed decisions; one decoder graph with a set-attention mask |
+| How it runs here | transformers.js loads the graph; `kev-core.mjs` packs the request and reads the option logits | ONNX encoder on onnxruntime-web; decision network, prompt building and feature extraction ported to JavaScript (`bev-*.mjs`) | onnxruntime-web (native WebGPU EP); `d1-core.mjs` ports the checkpoint's packing and readout |
+| Download | 335 MB (`q4f16`, GPUs with `shader-f16`) / 375 MB (`q4`, other GPUs), from Hugging Face, once | ~420 MB from this server (after converting it once, below), cached in the browser | ~1.6 GB (`decoder_q4f16`, WebGPU) / ~1.7 GB (`decoder_q4`, WASM), from Hugging Face, once |
+| Backends | WebGPU only | WebGPU, or WASM (multi-threaded) | WebGPU (with `shader-f16`), or WASM |
+| Setup | none | `tools/export_beveridge.py` once | none |
+| Limits | 1–255 options; the state is cut so each question fits 8,192 tokens | 16 questions; 300 options; 4,096 tokens | 16 questions per row (more → more rows); rows under 8,192 tokens; score 2–10 levels; text only (no images wired) |
+| Confidence | derived locally from the option distribution (Kev returns only probabilities) | the model's own: probability of the chosen option, after its calibrated temperatures | the model's own: probability of the chosen option after Liquid's calibration temperature (1.337) |
+| Also hosted | Kev 4B on OpenRouter (`jaredpalmer/kev-4b`) | — | `liquid/d1` and `liquid/d1-ultra` on OpenRouter (on 2026-11-28 `liquid/d1` listed no live endpoint; `d1-ultra` did) |
 
-Both go through the same pipeline as every other model. The server lists them
+All three go through the same pipeline as every other model. The server lists them
 (`provider: "browser"`, `runtime: "browser"`), and validates each request with
 `POST /api/run {"dry_run": true}`, so limits and errors match the hosted models. Then the page
 runs them (`public/js/local/`). Mock mode mocks them like any other model. Local runs go one at
@@ -90,6 +90,49 @@ the quantizer would use by default). That's what lets the same file run on WASM 
 With `fp32` the JavaScript port reproduces the Python package to four decimal places on every
 fixture. So the remaining gap at `q8e4`/`q4` is quantization, not the port. The default keeps
 calibration close, which matters because calibrated probabilities are the point of these models.
+
+## Liquid d1-2B
+
+Liquid publishes d1-2B as ONNX (`LiquidAI/d1-2B-ONNX`), and its LiquidONNX project documents how
+to run it on WebGPU:
+- Use the native WebGPU EP (onnxruntime-web's `webgpu` build), not the default import's JSEP,
+  which can't create a session for these decoders.
+- Use `decoder_q4f16` with float32 `MatMulNBits` accumulation, and keep each packed row under
+  8,192 tokens.
+
+The decoder takes one packed row (`input_ids`, `position_ids` 0…n-1, an all-ones
+`attention_mask`, `question_ids` with -1 on the state and k on question k, and `slot_positions`)
+and returns logits at the answer slots. Everything around that is the checkpoint's Python
+(`prompt.py`, `attention.pack_set`, `calibration.py`, `api.answer`): the row text, option codes,
+which tokens are read for each option, and the temperature. `d1-core.mjs` ports the `noul`,
+`choice` and `score` path:
+
+```
+<|startoftext|><|im_start|>user\n{state}\n\n\nQUESTION:\n{question 1}<|im_end|>\n<|im_start|>assistant\n<think></think>
+QUESTION:\n{question 2}<|im_end|>\n<|im_start|>assistant\n<think></think> …
+```
+
+- A choice lists its options under codes (`A`…`Z`, then `AA`, `AB`…, or the labels themselves
+  when they are single letters). Each option scores its best token form (`A`, ` A`).
+- A noul scores `yes`/`Yes`/`YES` against `no`/`No`/`NO`, and a score scores the digits
+  `0`…`k-1`. The best scores are divided by the calibration temperature (1.337) and softmaxed.
+- Following d1's API defaults, a score answers its **median** level (not the probability-weighted
+  mean Jev reports), and a choice's confidence is its winning probability.
+- Caller text is escaped like d1 escapes it: a zero-width space after the first character of any
+  special token, so a state can't close the user turn.
+
+**Verified against Liquid's own runtime.** `test/fixtures/d1-reference.json` records six requests
+run through LiquidONNX's d1 session (pinned commit, CPU EP, `decoder_q4`): the exact decoder rows
+and answers. The cases cover the playground's ticket preset, a JSON state, a state with
+`<|im_end|>` in it, 30 options, 18 questions (two rows), and 2- and 10-level scores. On every
+case the JavaScript port builds identical rows, and with the same decoder on onnxruntime-node
+its answers match to 7e-10. To reproduce: `node tools/check_d1.mjs` (instructions at the top
+of the file).
+
+Not verified here: d1 on WebGPU. LiquidONNX notes that Chromium's SwiftShader software adapter,
+the only GPU this container has, has no `shader-f16` and breaks onnxruntime-web's attention.
+So here d1 ran in the browser on WASM. The WebGPU path follows Liquid's documented settings, but
+I haven't measured it on a real GPU.
 
 ## Measured, and not measured
 

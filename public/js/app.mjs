@@ -6,6 +6,7 @@ import { DECIDE_DEFAULT_ITEMS, DECIDE_PRESETS, EXTRACT_PRESETS } from "./presets
 import { renderRaw, renderResults } from "./results.mjs";
 import * as store from "./store.mjs";
 import { runBeveridge } from "./local/bev.mjs";
+import { runD1 } from "./local/d1.mjs";
 import { runKev } from "./local/kev.mjs";
 
 const MAX_IMAGES = 4;
@@ -155,6 +156,8 @@ const QUICK_COMPARES = [
   { label: "Jev vs local Kev", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX"] },
   { label: "Jev · Kev 4B · local Kev 0.6B", targets: ["openrouter:typesafe/jev-1.14", "openrouter:jaredpalmer/kev-4b", "browser:onnx-community/kev-0.6b-ONNX"] },
   { label: "Jev vs local Kev vs local Beveridge", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX", "browser:beveridge-large-c"] },
+  { label: "Jev vs local d1-2B", targets: ["openrouter:typesafe/jev-1.14", "browser:LiquidAI/d1-2B-ONNX"] },
+  { label: "Jev vs every local model", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX", "browser:beveridge-large-c", "browser:LiquidAI/d1-2B-ONNX"] },
 ];
 
 function renderQuickCompare() {
@@ -357,7 +360,7 @@ async function runOne(body, target, onProgress) {
   if (descriptor?.runtime !== "browser" || mocked) return api.run({ ...body, target });
   const checked = await api.run({ ...body, target, dry_run: true });
   if (!checked.ok) return checked;
-  const runner = descriptor.model === "beveridge-large-c" ? runBeveridge : runKev;
+  const runner = { "beveridge-large-c": runBeveridge, "LiquidAI/d1-2B-ONNX": runD1 }[descriptor.model] || runKev;
   return runner(body, descriptor, { onProgress });
 }
 
