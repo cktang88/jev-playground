@@ -10,17 +10,18 @@ any provider, and runs the same request against several models side by side:
 
 | Task | Asks | Models (out of the box) |
 | --- | --- | --- |
-| **Decide** | typed questions, answered with calibrated probabilities | Every OpenRouter decisions model (Jev 1.13/1.14, **OpenAI GPT-6 Luna Decisions**, **Kev 4B**, Cloudflare Clef / Clef Flash / Clef Omni, Perplexity Decider, Liquid, Mercury, …), **Cloudflare Clef** and **Clef Flash** on Workers AI, and three open models that run **in your browser**: **Kev 0.6B**, **Beveridge-Large-C** and **Liquid d1-2B** |
+| **Decide** | typed questions, answered with calibrated probabilities | Every OpenRouter decisions model (Jev 1.13/1.14, **OpenAI GPT-6 Luna Decisions**, **Kev 4B**, Cloudflare Clef / Clef Flash / Clef Omni, Perplexity Decider, Liquid, Mercury, …), **Cloudflare Clef** and **Clef Flash** on Workers AI, and open models that run **in your browser**: **Kev 0.6B**, **Beveridge-Large-C**, **Liquid d1-2B** and **d1-Omni-2B** |
 | **Extract** | typed fields, answered with typed values, spans, null probabilities and intervals | **Cloudflare Clairic** on Workers AI |
 
 The OpenRouter list is discovered live from OpenRouter's public models API, so new
 decisions models show up without a code change. Any other model id can be typed in by hand.
 
-**Local models.** Kev 0.6B, Beveridge-Large-C and Liquid d1-2B run inside the browser tab, on
+**Local models.** Kev 0.6B, Beveridge-Large-C, Liquid d1-2B and d1-Omni-2B run inside the browser tab, on
 the GPU via WebGPU (Beveridge also runs on the CPU via WASM). There's no key and no cost, and the document
 never leaves the machine. **Quick compare → "Jev vs local Kev"** (or "… vs local Beveridge")
-runs them side by side with Jev, as do "Jev vs local d1-2B" and "Jev vs every local model".
-Kev and d1 download from Hugging Face on first use (d1 is ~1.6 GB). Beveridge only
+runs them side by side with Jev, as do "Jev vs local d1-2B (vs d1-Omni-2B)" and "Jev vs every
+local model". Kev and the d1 models download from Hugging Face on first use (each d1 is ~1.6 GB)
+and run with each model's own recommended config. Beveridge only
 ships PyTorch weights, so it needs a one-time conversion: `tools/export_beveridge.py`. See
 [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) for setup, measured accuracy, and how both work.
 
@@ -151,10 +152,10 @@ lib/providers/             one adapter per provider: status, models, buildReques
                            (browser.mjs lists the in-browser models; the page runs them)
 public/index.html          markup; styles in public/styles.css
 public/js/                 ES modules: app (wiring), models, editors, renderers, results, presets
-public/js/local/           in-browser models: kev*.mjs (Kev 0.6B), bev*.mjs (Beveridge port), d1*.mjs (Liquid d1-2B), queue.mjs
+public/js/local/           in-browser models: kev*.mjs (Kev 0.6B), bev*.mjs (Beveridge port), d1*.mjs (Liquid d1-2B, d1-Omni-2B), queue.mjs
 tools/export_beveridge.py  converts Beveridge-Large-C into models/beveridge-large-c/ (ONNX + head)
 tools/check_beveridge.mjs  checks the JS Beveridge port against the Python package's answers
-tools/check_d1.mjs         checks the JS d1 port against Liquid's own runtime (test/fixtures/d1-reference.json)
+tools/check_d1.mjs         checks the JS d1 port against Liquid's own runtime (test/fixtures/d1-*reference.json)
 models/                    locally converted models, served at /models/ (gitignored)
 test/runner.test.mjs       unit tests for adapters and the pipeline (fetch faked)
 test/kev-core.test.mjs     Kev request packing and decoding

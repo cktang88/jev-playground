@@ -113,6 +113,7 @@ try {
   check("catalog includes Clairic", catalog.models?.some((m) => m.id === "cloudflare:@cf/cloudflare/clairic" && m.task === "extract"));
   check("catalog includes GPT-6 Luna decisions", catalog.models?.some((m) => m.id === "openrouter:openai/gpt-6-luna-decisions"));
   check("catalog includes local Kev 0.6B", catalog.models?.some((m) => m.id === "browser:onnx-community/kev-0.6b-ONNX" && m.runtime === "browser"));
+  check("catalog includes local d1-2B and d1-Omni-2B", ["browser:LiquidAI/d1-2B-ONNX", "browser:LiquidAI/d1-Omni-2B-ONNX"].every((id) => catalog.models?.some((m) => m.id === id)));
   check("catalog includes Kev 4B on OpenRouter", catalog.models?.some((m) => m.id === "openrouter:jaredpalmer/kev-4b"));
   check("local Kev module is served", (await fetch(`${BASE}/js/local/kev-core.mjs`)).status === 200);
   check("catalog does not leak keys", !JSON.stringify(catalog).includes("sk-or-"));

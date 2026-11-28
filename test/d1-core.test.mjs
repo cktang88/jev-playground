@@ -3,7 +3,7 @@
 // Usage: node --test test/*.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { D1, answer, makePlain, optionCodes, optionProbabilities, packRows, stateBlock } from "../public/js/local/d1-core.mjs";
+import { D1_2B_SETTINGS, answer, bucket, makePlain, optionCodes, optionProbabilities, packRows, settingsFrom, stateBlock, temperatureFor } from "../public/js/local/d1-core.mjs";
 
 // One token per character; special tokens and the yes/no answer words are single tokens, as in a real tokenizer.
 const SPECIALS = ["<|startoftext|>", "<|im_start|>", "<|im_end|>", "<think>", "</think>"];
@@ -47,7 +47,7 @@ test("a row is the state then one QUESTION group per question, answered at each 
 test("more than 16 questions split into rows of 16", () => {
   const many = Object.fromEntries(Array.from({ length: 18 }, (_, i) => [`q${i}`, { type: "noul", instructions: `Q${i}?` }]));
   const rows = packRows({ encode, specialTokens: SPECIALS, state: "s", questions: many });
-  assert.deepEqual(rows.map((r) => r.names.length), [D1.setSize, 2]);
+  assert.deepEqual(rows.map((r) => r.names.length), [D1_2B_SETTINGS.setSize, 2]);
 });
 
 test("caller text can't contain a special token, and JSON state is indented", () => {
@@ -73,4 +73,18 @@ test("readout: best form per option, temperature, softmax; score answers its med
   assert.equal(scored.confidence, 0.4);
   assert.equal(answer(Q.a, [0.8, 0.2]).noul, 0.8);
   assert.equal(answer(Q.b, [0.1, 0.9]).choice, "tech_issue");
+});
+
+test("settings come from the checkpoint's config.json and calibration.json", () => {
+  const omni = settingsFrom(
+    { d1_codes: 2, d1_attention: "set", d1_numbers: true, d1_set_size: 16 },
+    { default: 3.3829832074455783, temperatures: { "choice:small": 2 } },
+  );
+  assert.equal(omni.setSize, 16);
+  assert.equal(omni.codeScheme, 2);
+  assert.equal(temperatureFor(omni, { type: "noul" }), 3.3829832074455783);
+  assert.equal(temperatureFor(omni, { type: "choice", criteria: { a: null, b: null } }), 2);
+  assert.throws(() => settingsFrom({ d1_attention: "causal" }, {}), /set/);
+  assert.equal(bucket({ type: "score", criteria: ["a", "b", "c"] }), "score:3");
+  assert.equal(bucket({ type: "choice", criteria: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, null])) }), "choice:inventory");
 });
