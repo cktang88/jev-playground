@@ -72,7 +72,8 @@ No install step and no build step. Node 20+ is all you need.
 npm run mock            # or: PLAYGROUND_MOCK=1 node server.mjs
 # open http://localhost:4321
 
-# 2. Real answers. Set whichever providers you have.
+# 2. Real answers. Set whichever providers you have, as below or in a .env file
+#    (cp .env.example .env; the server reads it, real environment variables win).
 export OPENROUTER_API_KEY=sk-or-v1-...        # all OpenRouter decisions models
 export CLOUDFLARE_ACCOUNT_ID=...              # Clairic, Clef, Clef Flash on Workers AI
 export CLOUDFLARE_API_TOKEN=...

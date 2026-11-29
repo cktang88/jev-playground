@@ -12,6 +12,12 @@ import { describeTasks } from "./lib/tasks/index.mjs";
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, "public");
 
+// Optional .env (see .env.example). Variables already set in the environment take precedence.
+try {
+  process.loadEnvFile(path.join(ROOT, ".env"));
+} catch (error) {
+  if (error.code !== "ENOENT") console.warn(`Ignoring .env: ${error.message}`);
+}
 const config = loadConfig();
 const catalog = createCatalog(config);
 const run = createRunner({ config, catalog });
