@@ -159,6 +159,7 @@ const QUICK_COMPARES = [
   { label: "Jev vs local Kev", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX"] },
   { label: "Jev · Kev 4B · local Kev 0.6B", targets: ["openrouter:typesafe/jev-1.14", "openrouter:jaredpalmer/kev-4b", "browser:onnx-community/kev-0.6b-ONNX"] },
   { label: "Jev vs local Kev vs local Beveridge", targets: ["openrouter:typesafe/jev-1.14", "browser:onnx-community/kev-0.6b-ONNX", "browser:beveridge-large-c"] },
+  { label: "Liquid: d1.3-ultra vs d1.2-ultra vs Jev", targets: ["liquid:d1.3-ultra", "liquid:d1.2-ultra", "openrouter:typesafe/jev-1.14"] },
   { label: "Liquid: d1-ultra vs d1.2-ultra", targets: ["openrouter:liquid/d1-ultra", "openrouter:liquid/d1.2-ultra"] },
   { label: "Jev vs d1.2-ultra vs local d1-2B", targets: ["openrouter:typesafe/jev-1.14", "openrouter:liquid/d1.2-ultra", "browser:LiquidAI/d1-2B-ONNX"] },
   { label: "Jev vs local d1-2B", targets: ["openrouter:typesafe/jev-1.14", "browser:LiquidAI/d1-2B-ONNX"] },

@@ -2,19 +2,37 @@
 Public docs/API only. Sections 1–7 were fetched 2026-09-18; the 2026-10-20 update below supersedes
 them where they disagree. No authenticated calls were made.
 
+## Correction 2026-11-29: d1.3-ultra exists, on Liquid's API first
+
+The "no d1.3" row below was wrong. I had checked only OpenRouter and Liquid's docs. Liquid
+[announced d1.3-ultra on X](https://x.com/liquidai/status/2126374995399975380) on 2026-11-27 as its
+most powerful decision model, live on Liquid's console and API first, with OpenRouter and Vercel
+"coming soon" (also listed on [There's An AI For That](https://theresanaiforthat.com/model/d1-3-ultra/)).
+Reported: #1 on Artificial Analysis' Decision Index v2.1 (76.4), about 191 ms per task, $0.042 per
+M input tokens. As of 2026-11-29 OpenRouter still has 45 decision models with no d1.3, its
+`~liquid/d1-ultra-latest` still serves `liquid/d1.2-ultra-20261116`, and Liquid's docs have no
+d1.3 page.
+
+So the playground now calls Liquid directly (`lib/providers/liquid.mjs`, `LIQUID_API_KEY`):
+`liquid:d1.3-ultra`, `liquid:d1.2-ultra`, `liquid:d1.2`, at
+`POST https://api.liquid.ai/decisions/v1/systemone` with `{model, state, questions, images}`.
+The id `d1.3-ultra` follows Liquid's naming and is unconfirmed until a call with a key answers;
+if Liquid uses another id, add it as a custom model. When OpenRouter lists it, live discovery
+shows it under OpenRouter with no code change.
+
 ## Update 2026-11-28: which d1-ultra is `liquid/d1-ultra`?
 
 Asked to add [`liquid/d1-ultra`](https://openrouter.ai/liquid/d1-ultra) as the latest d1 (a
-"d1.3"). It isn't. I checked the models API, the `model` field of live responses, and Liquid's
+"d1.3"). It isn't (and see the correction above: d1.3-ultra exists, just not on OpenRouter). I checked the models API, the `model` field of live responses, and Liquid's
 docs ([d1.2](https://docs.liquid.ai/lfm/models/d1),
 [deprecations](https://docs.liquid.ai/lfm/help/deprecations#deprecated-api-models)):
 
 | OpenRouter id | Serves (live `model` field) | Context | Status |
 | --- | --- | --- | --- |
 | `liquid/d1-ultra` | `liquid/d1-ultra-20261015` | 32,768 | **the original d1-ultra, deprecated by Liquid**: "still served … no longer updated", Noul/Choice/Score only, no audio or new question types |
-| `liquid/d1.2-ultra` | `liquid/d1.2-ultra-20261116` | 65,536 | **latest**: Liquid's "most capable decision model", and the recommended replacement for d1-ultra |
+| `liquid/d1.2-ultra` | `liquid/d1.2-ultra-20261116` | 65,536 | **latest on OpenRouter** (superseded by d1.3-ultra on Liquid's API): Liquid's "most capable decision model", and the recommended replacement for d1-ultra |
 | `~liquid/d1-ultra-latest` | `liquid/d1.2-ultra-20261116` | 65,536 | alias, so it follows d1.2-ultra today |
-| `liquid/d1.3-ultra`, `liquid/d1.3` | — | — | **404**: no d1.3 on OpenRouter, and none in Liquid's docs |
+| `liquid/d1.3-ultra`, `liquid/d1.3` | — | — | **404** on OpenRouter. d1.3-ultra does exist, on Liquid's own API only (correction above) |
 
 All cost $0.042 per M input tokens. Liquid's d1.2 docs add new tasks (value reads, spans, boxes,
 estimates, multi-select choices) and up to 128 questions on Liquid's own API. OpenRouter's

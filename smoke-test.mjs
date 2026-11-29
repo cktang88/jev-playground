@@ -117,6 +117,7 @@ try {
   check("catalog includes Clairic via OpenRouter as an extract model", catalog.models?.some((m) => m.id === "openrouter:cloudflare/clairic" && m.task === "extract"));
   const orClairic = await post("/api/extract", { target: "openrouter:cloudflare/clairic", state: "Invoice INV-2291 total $1080.", fields: { total: { type: "number" } } });
   check("Clairic via OpenRouter runs (mock) and previews the extractions endpoint", orClairic.status === 200 && /\/api\/alpha\/extractions$/.test(orClairic.json?.upstream?.url || ""));
+  check("catalog lists d1.3-ultra, d1.2-ultra and d1.2 on Liquid's API", ["liquid:d1.3-ultra", "liquid:d1.2-ultra", "liquid:d1.2"].every((id) => catalog.models?.some((m) => m.id === id)));
   check("catalog includes local d1-2B and d1-Omni-2B", ["browser:LiquidAI/d1-2B-ONNX", "browser:LiquidAI/d1-Omni-2B-ONNX"].every((id) => catalog.models?.some((m) => m.id === id)));
   check("catalog includes Kev 4B on OpenRouter", catalog.models?.some((m) => m.id === "openrouter:jaredpalmer/kev-4b"));
   check("local Kev module is served", (await fetch(`${BASE}/js/local/kev-core.mjs`)).status === 200);

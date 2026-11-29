@@ -10,7 +10,7 @@ any provider, and runs the same request against several models side by side:
 
 | Task | Asks | Models (out of the box) |
 | --- | --- | --- |
-| **Decide** | typed questions, answered with calibrated probabilities | Every OpenRouter decisions model (Jev 1.13/1.14, **OpenAI GPT-6 Luna Decisions**, **Kev 4B**, **Liquid d1.2-ultra** and the deprecated **d1-ultra**, Cloudflare Clef / Clef Flash / Clef Omni, Perplexity Decider, Liquid, Mercury, …), **Cloudflare Clef** and **Clef Flash** on Workers AI, and open models that run **in your browser**: **Kev 0.6B**, **Beveridge-Large-C**, **Liquid d1-2B** and **d1-Omni-2B** |
+| **Decide** | typed questions, answered with calibrated probabilities | Every OpenRouter decisions model (Jev 1.13/1.14, **OpenAI GPT-6 Luna Decisions**, **Kev 4B**, **Liquid d1.2-ultra** and the deprecated **d1-ultra**, Cloudflare Clef / Clef Flash / Clef Omni, Perplexity Decider, Liquid, Mercury, …), **Cloudflare Clef** and **Clef Flash** on Workers AI, **Liquid d1.3-ultra** (newest, on Liquid's own API), and open models that run **in your browser**: **Kev 0.6B**, **Beveridge-Large-C**, **Liquid d1-2B** and **d1-Omni-2B** |
 | **Extract** | typed fields, answered with typed values, spans, null probabilities and intervals | **Cloudflare Clairic**, on Workers AI directly or through **OpenRouter's Extractions API** (`cloudflare/clairic`) |
 
 The OpenRouter list is discovered live from OpenRouter's public models API, so new
@@ -76,10 +76,12 @@ npm run mock            # or: PLAYGROUND_MOCK=1 node server.mjs
 export OPENROUTER_API_KEY=sk-or-v1-...        # all OpenRouter decisions models
 export CLOUDFLARE_ACCOUNT_ID=...              # Clairic, Clef, Clef Flash on Workers AI
 export CLOUDFLARE_API_TOKEN=...
+export LIQUID_API_KEY=liquid_...              # d1.3-ultra, d1.2-ultra, d1.2 on Liquid's own API
 npm start               # or: node server.mjs
 ```
 
 - OpenRouter key: https://openrouter.ai/settings/keys
+- Liquid: console.liquid.ai → Dashboard → API Keys. d1.3-ultra (released 2026-11-27) is only on Liquid's API so far.
 - Cloudflare: open dash.cloudflare.com, go to AI → Workers AI → *Use REST API*, and create a token with Workers AI permissions.
 
 You don't need keys for every provider. Models whose provider has no key are still listed,
@@ -91,6 +93,7 @@ and you can run them by ticking **Mock**.
 | --- | --- | --- |
 | `OPENROUTER_API_KEY` | — | OpenRouter decisions |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | — | Workers AI (`CLOUDFLARE_AUTH_TOKEN` also accepted) |
+| `LIQUID_API_KEY`, `LIQUID_BASE_URL` | —, `https://api.liquid.ai` | Liquid AI's own decisions API (d1.3-ultra, d1.2-ultra, d1.2) |
 | `PLAYGROUND_MOCK` | off | `1` = every run is mocked (`JEV_MOCK=1` still works) |
 | `DEFAULT_DECIDE_TARGET` | `openrouter:typesafe/jev-1.14` | model preselected for Decide (`JEV_MODEL` / `OPENROUTER_DECISIONS_MODEL` set just the OpenRouter model) |
 | `DEFAULT_EXTRACT_TARGET` | `cloudflare:@cf/cloudflare/clairic` | model preselected for Extract |
@@ -159,7 +162,7 @@ lib/config.mjs             environment → config
 lib/run.mjs                the run pipeline shared by every provider
 lib/catalog.mjs            curated models + live discovery, cached
 lib/tasks/                 one module per task: types (with UI specs), validation, mock answers
-lib/providers/             one adapter per provider: status, models, buildRequest, parseResponse
+lib/providers/             one adapter per provider (openrouter, cloudflare, liquid, browser): status, models, buildRequest, parseResponse
                            (browser.mjs lists the in-browser models; the page runs them)
 public/index.html          markup; styles in public/styles.css
 public/js/                 ES modules: app (wiring), models, editors, renderers, results, presets

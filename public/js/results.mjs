@@ -5,7 +5,7 @@ import { headline, renderAnswer, summarize } from "./renderers.mjs";
 // question/field. With one model a card shows the full answer; with several it shows one
 // compact row per model (answer, key number, confidence) and the full answers on request.
 
-const KEY_VARS = { openrouter: "$OPENROUTER_API_KEY", cloudflare: "$CLOUDFLARE_API_TOKEN" };
+const KEY_VARS = { openrouter: "$OPENROUTER_API_KEY", cloudflare: "$CLOUDFLARE_API_TOKEN", liquid: "$LIQUID_API_KEY" };
 
 export function curlFor(payload) {
   const upstream = payload?.upstream;

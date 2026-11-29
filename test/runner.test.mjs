@@ -347,3 +347,34 @@ test("extract follows Cloudflare's current schema; OpenRouter gets only what wor
   assert.equal(supported.status, 200, JSON.stringify(supported.payload));
   assert.equal(calls.length, 0);
 });
+
+test("liquid: d1.3-ultra goes to Liquid's systemone endpoint with data URL images", async () => {
+  const reply = { status: 200, json: { model: "d1.3-ultra", answers: { urgent: { type: "noul", probability: 0.8 } }, usage: { input_tokens: 42, output_tokens: 0 } } };
+  const { run, calls } = setup({ LIQUID_API_KEY: "liquid_test" }, reply);
+  const { status, payload } = await run({ target: "liquid:d1.3-ultra", state: "x", images: [PNG], questions: { urgent: QUESTIONS.urgent } });
+  assert.equal(status, 200, JSON.stringify(payload));
+  assert.equal(calls[0].url, "https://api.liquid.ai/decisions/v1/systemone");
+  assert.equal(calls[0].headers.Authorization, "Bearer liquid_test");
+  assert.equal(calls[0].body.model, "d1.3-ultra");
+  assert.deepEqual(calls[0].body.images, [PNG]);
+  assert.equal(payload.answers.urgent.probability, 0.8);
+  assert.equal(payload.usage.input_tokens, 42);
+  assert.doesNotMatch(JSON.stringify(payload), /liquid_test/);
+});
+
+test("liquid: missing key is a 401 hint, mock works, upstream errors get hints", async () => {
+  const unset = setup({ LIQUID_API_KEY: "" });
+  const live = await unset.run({ target: "liquid:d1.3-ultra", state: "x", questions: QUESTIONS });
+  assert.equal(live.status, 401);
+  assert.match(live.payload.error, /LIQUID_API_KEY/);
+  const mocked = await unset.run({ target: "liquid:d1.3-ultra", state: "x", questions: QUESTIONS, mock: true });
+  assert.equal(mocked.status, 200);
+  assert.equal(unset.calls.length, 0);
+  const { run } = setup({ LIQUID_API_KEY: "k" }, { status: 404, json: { detail: "Unknown model" } });
+  const missing = await run({ target: "liquid:d1.3-ultra", state: "x", questions: QUESTIONS });
+  assert.equal(missing.status, 404);
+  assert.match(missing.payload.error, /Unknown model/);
+  assert.match(missing.payload.hint, /model id/);
+  const box = await run({ target: "liquid:d1.2", state: "x", questions: { b: { type: "box", instructions: "it" } } });
+  assert.equal(box.status, 400);
+});
